@@ -4,7 +4,7 @@
    CLAVE:      opcional; si en Apps Script pusiste la propiedad CLAVE, escribe la misma aquí.
    RUTA_MEJORAS: «Mejoras reportadas» no está en el menú; solo se abre agregando esto al final del enlace del demo. */
 const CONFIG={
-  SHEETS_URL:'',
+  SHEETS_URL:'https://script.google.com/macros/s/AKfycbxwqYQ8F6DJiF3ygHXec1l-6DqGrK6wZTzHpRvLiy-CsCsnfzz5g0JA7V8SU8JLz9Ta/exec',
   CLAVE:'',
   RUTA_MEJORAS:'#/panel-mejoras-4821'
 };

@@ -25,7 +25,7 @@ const ctx=vm.createContext({console,Date,JSON,Math,Number,String,Object,Array,
   SpreadsheetApp:{getActive:()=>LIBRO},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
   ContentService:{createTextOutput:s=>({s,setMimeType(){return this}}),MimeType:{JSON:'json'}},
   PropertiesService:{getScriptProperties:()=>({getProperty:()=>null})},
-  Drive,Utilities:{base64Decode:s=>Buffer.from(s,'base64'),newBlob:(b,m,n)=>({b,m,n,getName:()=>n})}});
+  ...(process.env.SIN_DRIVE?{}:{Drive}),Utilities:{base64Decode:s=>Buffer.from(s,'base64'),newBlob:(b,m,n)=>({b,m,n,getName:()=>n})}});
 vm.runInContext(fs.readFileSync(path.join(AQUI,'..','sheets','Codigo.gs'),'utf8'),ctx);
 
 const srv=http.createServer((q,s)=>{const u=new URL(q.url,'http://x'),H={'Access-Control-Allow-Origin':'*','Content-Type':'application/json'};
@@ -59,6 +59,11 @@ function abrir(fase,perfil){return new Promise(ok=>{
   console.log('  Compras REAL:',real.join(' | '));
   const cfg=HOJAS['_config'].cel.slice(1).map(f=>f[0]+'='+String(f[1]).slice(0,60)).join(' · ');console.log('  _config:',cfg);
   console.log('  Drive (solo lo que creó el código):',Object.entries(ARCH).map(([id,f])=>id+' «'+f.name+'»'+(f.parents?' en '+f.parents[0]:'')+(f.bytes?' '+f.bytes+' bytes':'')).join(' · '),'· con enlace:',PUB.join(' '));
-  const tot=R.reduce((a,r)=>a+(r?r.fallas+r.errores.length:1),0);console.log(tot?`\n✘ ${tot} problemas`:'\n✔ todo bien');
+  /* un registro largo (más de 50.000 letras, con = y - en los cortes) va y vuelve igual */
+  const big=JSON.stringify({id:999999,txt:'x'.repeat(44990)+'=====-----'+'y'.repeat(60000)});
+  ctx.doPost({postData:{contents:JSON.stringify({accion:'guardar',dispositivo:98,cambios:[{col:'mej',clave:'999999',origen:'REAL',resumen:'prueba larga',datos:big}]})}});
+  const vuelta=JSON.parse(ctx.doGet({parameter:{accion:'cambios',desde:'0'}}).s).filas.find(f=>f.clave==='999999');
+  const largoOk=!!vuelta&&vuelta.datos===big;console.log(largoOk?'  ✔ registro de '+big.length+' letras guardado en varias celdas y leído igual':'  ✘ el registro largo no volvió igual');
+  const tot=(largoOk?0:1)+R.reduce((a,r)=>a+(r?r.fallas+r.errores.length:1),0);console.log(tot?`\n✘ ${tot} problemas`:'\n✔ todo bien');
   srv.close();
 })();

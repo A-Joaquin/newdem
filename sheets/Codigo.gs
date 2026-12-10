@@ -1,3 +1,4 @@
+/** @OnlyCurrentDoc */
 /* Riego gestión · base de datos provisional en Google Sheets (Apps Script).
    Cómo instalarlo: sheets/INSTRUCCIONES.md.
 
@@ -6,7 +7,8 @@
    El JSON largo sigue en las columnas de la derecha («datos (cont.)»): una celda acepta hasta 50.000 letras.
    Nada se borra de verdad: un registro quitado queda con «borrado = SÍ», así los otros equipos se enteran.
    Las fotos (data:image) se guardan como archivos en la carpeta de Drive «Riego gestión · fotos» y en el JSON queda su enlace.
-   Permisos (appsscript.json): solo ESTA hoja de cálculo y solo los archivos de Drive que este código crea. */
+   Permisos: solo ESTA hoja de cálculo (@OnlyCurrentDoc). Con appsscript.json, además solo los archivos de Drive que este
+   código crea (las fotos). Sin appsscript.json igual funciona: las fotos se quedan dentro de la hoja. */
 
 const COLS = {
   provs: 'Proveedores', prods: 'Productos', pa: 'Stock por almacén', lotes: 'Lotes', movs: 'Movimientos',
@@ -68,9 +70,7 @@ function todo(p) {
 function cambios(desde) {
   return conCandado(() => {
     const ss = SpreadsheetApp.getActive(), cfg = config(ss), filas = [];
-    Object.keys(COLS).forEach(col => leer(hoja(ss, col)).filas.forEach(f => {
-      if (f.ms > desde) filas.push({ col, clave: f.clave, datos: f.datos, borrado: f.borrado, equipo: f.equipo });
-    }));
+    Object.keys(COLS).forEach(col => leerDesde(hoja(ss, col), desde).forEach(f => filas.push({ col, clave: f.clave, datos: f.datos, borrado: f.borrado, equipo: f.equipo })));
     return { ok: true, ahora: Date.now(), seq: JSON.parse(cfg.get('seq') || '{}'), filas };
   });
 }
@@ -85,8 +85,8 @@ function guardar(b) {
       porCol[col].forEach(c => {
         let json = c.datos || '';
         if (!c.borrado && json.indexOf('data:image/') >= 0) {
-          const r = JSON.parse(json); guardarFotos(r, cfg, col + ' ' + c.clave); json = JSON.stringify(r);
-          reemplazos.push({ col, clave: c.clave, datos: json });
+          const r = JSON.parse(json); guardarFotos(r, cfg, col + ' ' + c.clave); const j2 = JSON.stringify(r);
+          if (j2 !== json) { json = j2; reemplazos.push({ col, clave: c.clave, datos: json }); }
         }
         const fila = [c.clave, c.origen || '', texto(c.resumen || ''), new Date(ahora), b.por || '', b.dispositivo || '', c.borrado ? 'SÍ' : '', ahora].concat(trozos(json));
         const i = L.idx[c.clave];
@@ -152,13 +152,25 @@ function leer(sh) {
   });
   return { idx, filas, ancho };
 }
+/* para «cambios»: primero solo las columnas cortas y los datos solo de las filas que cambiaron,
+   así revisar cada 15 s es liviano aunque la hoja crezca */
+function leerDesde(sh, desde) {
+  const n = sh.getLastRow() - 1;
+  if (n < 1) return [];
+  const H = sh.getRange(2, 1, n, N_FIJAS).getValues(), k = [];
+  H.forEach((v, i) => { if (String(v[0]) && (Number(v[7]) || 0) > desde) k.push(i); });
+  if (!k.length) return [];
+  const ancho = Math.max(sh.getLastColumn(), CAB.length), a = k[0], b = k[k.length - 1];
+  const D = sh.getRange(2 + a, N_FIJAS + 1, b - a + 1, ancho - N_FIJAS).getValues();
+  return k.map(i => { const v = H[i]; return { clave: String(v[0]), borrado: v[6] === 'SÍ', equipo: Number(v[5]) || 0, datos: D[i - a].join('') }; });
+}
 /* el JSON en trozos; ningún trozo empieza con = + - @ (Sheets lo tomaría como fórmula) */
 function trozos(s) {
   const out = [];
   let i = 0;
   while (i < s.length) {
     let j = Math.min(s.length, i + TROZO);
-    while (j < s.length && '=+-@'.indexOf(s.charAt(j)) >= 0) j--;
+    while (j > i + 1 && j < s.length && '=+-@'.indexOf(s.charAt(j)) >= 0) j--;
     out.push(s.slice(i, j)); i = j;
   }
   return out.length ? out : [''];
@@ -191,6 +203,7 @@ function carpetaFotos(cfg) {
   return f.id;
 }
 function guardarFotos(r, cfg, nombre) {
+  if (typeof Drive === 'undefined') return;  /* sin el servicio Drive (no se pegó appsscript.json): la foto queda en la hoja */
   let carpeta = null, n = 0;
   const ver = o => {
     Object.keys(o).forEach(k => {
@@ -198,12 +211,14 @@ function guardarFotos(r, cfg, nombre) {
       if (typeof v === 'string' && v.indexOf('data:image/') === 0) {
         const m = /^data:(image\/[a-z+]+);base64,(.*)$/.exec(v);
         if (!m) return;
-        carpeta = carpeta || carpetaFotos(cfg);
-        const ext = m[1].split('/')[1].replace('jpeg', 'jpg').replace('svg+xml', 'svg');
-        const nom = nombre + ' ' + (++n) + '.' + ext;
-        const file = Drive.Files.create({ name: nom, parents: [carpeta] }, Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], nom));
-        Drive.Permissions.create({ role: 'reader', type: 'anyone' }, file.id);  /* la foto se ve con su enlace (solo esa foto) */
-        o[k] = 'https://drive.google.com/thumbnail?id=' + file.id + '&sz=w1600';
+        try {
+          carpeta = carpeta || carpetaFotos(cfg);
+          const ext = m[1].split('/')[1].replace('jpeg', 'jpg').replace('svg+xml', 'svg');
+          const nom = nombre + ' ' + (++n) + '.' + ext;
+          const file = Drive.Files.create({ name: nom, parents: [carpeta] }, Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], nom));
+          Drive.Permissions.create({ role: 'reader', type: 'anyone' }, file.id);  /* la foto se ve con su enlace (solo esa foto) */
+          o[k] = 'https://drive.google.com/thumbnail?id=' + file.id + '&sz=w1600';
+        } catch (e) { console.warn('Foto no subida a Drive (queda en la hoja): ' + e); }
       } else if (v && typeof v === 'object') ver(v);
     });
   };
