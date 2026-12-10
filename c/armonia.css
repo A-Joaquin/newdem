@@ -1,0 +1,73 @@
+/* Maqueta C · c/armonia.css (10-dic-2026) — revisión UX/UI (revision_ux_c/REVISION_UX_UI.md, secciones 3 y 6).
+   Va al final de todos los estilos. NO toca las tablas (celdas, cabeceras, totales), la hoja del detalle de compra ni los PDF.
+   1) Escala de letra en 6 pasos, tomando la tabla (13 px) como referencia:
+      12 chips y datos chicos · 13 barra de la tabla y ayudas · 14 texto, etiquetas y botones · 15 títulos de sección · 20 títulos · 24 cifras grandes.
+      Grosores: 400 / 600 / 800. En pantallas táctiles los campos siguen en 16 px (con menos, el iPhone hace zoom al tocarlos).
+   2) Recuadro con borde alrededor de las tablas de lista y de las tablas dentro de ventanas (claro y oscuro).
+   3) Dos botones que no se leían en modo oscuro: «Anular» (peligro) y la página activa del paginador.
+   Para quitarlo todo, basta sacar este archivo de c-menu-siesam.html. */
+
+:root{--marco:light-dark(#c9d0d9,#3a4350)}
+
+/* ---------- 1) escala de letra (fuera de las tablas) ---------- */
+/* encabezado y menú */
+.brandc b{font-size:15px}
+.top label{font-size:14px;font-weight:600}
+.mbar .mi,.dmenu a{font-size:14px}
+.wbar .wt{font-size:14px}
+
+/* títulos: página, ventana y diálogo con el mismo tamaño */
+.ph h1{font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.25}
+.dh h2{font-size:20px;font-weight:800}
+.sub{font-size:14px}
+
+/* títulos de sección: un solo estilo en todo el sistema (normal, sin mayúsculas) */
+.sec>h2,.gh h2,.cq-pn h2,.cq-h3,.fside h3,.gbox h3,.pbox h3{font-size:15px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--ink)}
+.cq-pn h2 .hint,.gh .hint{font-size:13px;font-weight:400}
+
+/* texto, etiquetas de campo y botones: 14 px */
+.f>span:first-child,.cq-fr>span{font-size:14px;font-weight:600;text-transform:none;letter-spacing:0}
+.cq-fr>span{color:var(--ink)}
+.btn:not(table *){font-size:14px;font-weight:600}
+.btn.pri:not(table *){font-weight:700}
+.btn.sm:not(table *){font-size:13px}
+.view>.link[data-v]{font-size:14px}
+.seg button:not(table *){font-size:14px;font-weight:600}
+.tabs button{font-size:14px;font-weight:600}
+.tabs button.on{font-weight:800}
+.cq-res,.cq-pva,.note{font-size:14px}
+
+/* ayudas grises: 13 px, igual que la tabla */
+.hint:not(table *),.cq-fr>div>.hint{font-size:13px}
+
+/* chips y datos chicos: 12 px */
+.ch:not(table *){font-size:12px}
+.cx-iva{font-size:12px}
+
+/* cifras grandes: 24 px */
+.tl .v{font-size:24px}
+.sbar .tot b{font-size:24px}
+.tl .k{font-size:13px;font-weight:600}
+.tl .s{font-size:12px}
+.gh select,.lnk{font-size:13px}
+
+/* campos con mouse: 14 px en formularios, 13 px en la barra de la tabla (en táctil quedan en 16 px) */
+@media (pointer:fine){
+  :where(input,select,textarea):not(table *){font-size:14px}
+}
+/* barra de la tabla (botones, segmentos, buscador y filtros encima de cada lista): 13 px, como los datos */
+@media (pointer:fine){
+  .view>:is(.tbar,.bar) :is(.btn,.seg button,select,input),.cq-pn>.tbar :is(.btn,.seg button,select,input),.view>:is(.tbar,.bar) .cld{font-size:13px}
+}
+
+/* ---------- 2) recuadro alrededor de las tablas ---------- */
+@media (min-width:601px){
+  /* listas (Compras, Inventario, Productos, Órdenes, Proveedores, Cuentas por pagar, Pagos, Mejoras) */
+  .view>.scroll:has(>table.tbl){border:1px solid var(--marco);border-radius:10px;background:var(--card);margin-top:4px;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+  /* tablas dentro de ventanas y diálogos (Nueva compra, orden, pedido sugerido) */
+  :is(.sec,.dbd)>.scroll:has(>table.tbl){border:1px solid var(--line);border-radius:8px}
+}
+
+/* ---------- 3) botones que no se leían en modo oscuro ---------- */
+.btn.danger{color:light-dark(#fff,#2a0b07)}
+.pager button.on{color:var(--wink)}

@@ -1,0 +1,144 @@
+/* Maqueta C · c/cxp.css — cuentas por pagar, pagos, documentos y proveedores como en SIESAM (c/cxp.js y c/proveedores.js). */
+
+/* listas con fila marcable (como SIESAM): casilla a la izquierda, botones arriba, totales abajo */
+.tbl.lcq{min-width:760px}
+.tbl.lcq tr.cqr{cursor:pointer}
+.tbl.lcq tr.cqr:hover>td{background:color-mix(in srgb,var(--water) 7%,var(--card))}
+.tbl.lcq td.ck,.tbl.lcq th.ck{width:30px}
+.tbl.lcq td.ey{width:1%;white-space:nowrap}
+.tbl.lcq td.ey .eye{width:32px;height:32px}
+.tbl.lcq td.r{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl.lcq tfoot td{border-top:2px solid var(--line);background:var(--th);font-weight:700;padding-top:8px;padding-bottom:8px;font-variant-numeric:tabular-nums}
+.tbl.lcq tfoot .ftl{color:var(--mute)}
+.tbl.lcq tr.cq-ok>td{background:color-mix(in srgb,var(--up) 9%,var(--card))}
+.tbl.lcq tr.cq-an>td{color:var(--mute)}
+.tbl.lcq tr.cq-an>td.r{text-decoration:line-through}
+.cq-vx{color:var(--down);font-weight:700}
+.cqseg .seg{margin:0;gap:4px;flex-wrap:nowrap}
+.cqseg .seg button{min-height:34px;padding:4px 12px;font-size:13.5px}
+#cq-q,#pv-q{max-width:280px}
+
+/* detalle del proveedor: resumen y dos paneles (transacciones | pagos) */
+.cq-res{display:flex;flex-wrap:wrap;gap:6px 22px;padding:8px 12px;margin:0 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:13.5px;color:var(--mute)}
+.cq-res b{color:var(--ink);margin-left:4px;font-variant-numeric:tabular-nums}
+.cq-res .cq-vx b{color:var(--down)}
+.cq-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.cq-pn{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 10px 4px;min-width:0}
+.cq-pn h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:800;margin:0 0 8px}
+.cq-pn h2 .hint{text-transform:none;letter-spacing:0;font-weight:600}
+.cq-pn h2 .lnk{font-size:12px;text-transform:none;letter-spacing:0}
+.cq-pn .tbar{margin-bottom:8px}
+.cq-pn .tbl.lcq{min-width:540px}
+@media (max-width:1100px){.cq-2{grid-template-columns:1fr}}
+
+/* formularios en filas «etiqueta : campo», como los de SIESAM */
+.cq-form{display:grid;gap:8px;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--card)}
+.cq-fr{display:grid;grid-template-columns:minmax(120px,38%) minmax(0,1fr);gap:10px;align-items:center}
+.cq-fr>span{font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+.cq-fr>div{min-width:0}
+.cq-fr>div>.hint{display:block;margin-top:3px;font-size:12.5px}
+.cq-fr.bad input,.cq-fr.bad select{border-color:var(--down)}
+.cq-rq{color:var(--down);font-style:normal}
+.cq-err{display:block;color:var(--down);font-size:13px;font-weight:600;margin-top:3px}
+.cq-ro{background:var(--soft)!important;color:var(--mute)}
+.cq-quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.cq-doc,.cq-tel{display:flex;gap:6px}
+.cq-doc select{width:84px;flex:none}
+.cq-tel>span{display:flex;align-items:center;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);font-weight:700;color:var(--mute);font-size:14px}
+.cq-h3{font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:16px 0 6px}
+.tbl tr.cq-0>td{color:var(--mute)}
+.cq-chk{min-height:0;margin:8px 0 0;font-size:14px}
+@media (max-width:560px){.cq-fr{grid-template-columns:1fr;gap:4px}}
+
+/* proveedores: parecidos, resumen de cuenta en la ficha y comparación al unir */
+.cq-sim ul,.cq-pares ul{margin:6px 0 2px;padding:0;list-style:none}
+.cq-sim li,.cq-pares li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;padding:5px 0;border-top:1px solid color-mix(in srgb,var(--wait) 25%,transparent)}
+.cq-sim{margin-top:12px}
+.cq-sim.bad{outline:2px solid var(--down);outline-offset:1px}
+.cq-pva{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;background:var(--soft);font-size:13.5px}
+.cq-un{margin:-2px 0 10px}
+.cq-cmp{min-width:520px}
+.cq-cmp tbody th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);background:var(--th);white-space:nowrap}
+.cq-cmp td{width:40%}
+
+/* visor como el de los PDF de SIESAM: barra oscura arriba (zoom, 591 + WhatsApp, imprimir, descargar) y la hoja blanca sobre fondo gris */
+.dlg.cq-pvdlg{width:min(1120px,100%)}
+.cq-pvdlg .dbd{padding:0;display:flex;flex-direction:column;min-height:0}
+.pv-bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 10px;background:#474b52;color:#fff}
+.pv-z{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:700;min-width:118px}
+.pv-z>span{min-width:46px;text-align:center}
+.pv-ib{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 6px;border:0;border-radius:6px;background:transparent;color:#fff;font:inherit;font-size:20px;line-height:1;cursor:pointer}
+.pv-ib:hover:not(:disabled){background:rgba(255,255,255,.14)}
+.pv-ib:disabled{opacity:.4;cursor:default}
+.pv-ib svg{width:20px;height:20px}
+.pv-bar .seg{margin:0}
+.pv-bar .seg button{background:#5d626a;color:#fff;border-color:#6b7078;min-height:32px}
+.pv-bar .seg button.on{background:#fff;color:#1f2937}
+.pv-chk{color:#fff;margin:0;min-height:0;font-size:13.5px}
+.pv-wa{display:flex;align-items:stretch;border-radius:6px;overflow:hidden;background:#fff}
+.pv-wa>span{display:flex;align-items:center;padding:0 10px;font-weight:700;color:#1f2937;border-right:1px solid #cbd1d8;font-size:13.5px}
+.pv-wa input{border:0;border-radius:0;min-height:32px;width:170px;padding:4px 8px;background:#3a3e44;color:#fff}
+.pv-wa input::placeholder{color:#b8bec7}
+.pv-area{background:#5f6368;padding:22px 16px 28px;overflow:auto}
+.pv-page{background:#fff;width:850px;min-height:1100px;margin:0 auto;padding:46px 44px 40px;box-shadow:0 2px 10px rgba(0,0,0,.45);position:relative}
+
+/* la hoja: letra de imprenta negra, tablas con líneas como las de SIESAM */
+.pdf{position:relative;font-family:"Times New Roman",Times,"Liberation Serif",serif;color:#000;font-size:13px;line-height:1.3}
+.pdf b{font-weight:700}
+.pd-hd{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:start;margin-bottom:12px}
+.pd-logo{display:flex;align-items:center;gap:6px;padding-top:6px}
+.pd-logo svg{width:62px;height:62px;flex:none}
+.pd-logo b{display:block;font-family:Manrope,Arial,sans-serif;font-size:24px;font-weight:800;letter-spacing:-.01em;color:#1f3b63;line-height:1}
+.pd-logo i{display:block;font-family:Arial,sans-serif;font-size:12.5px;font-weight:800;color:#4a7417;margin-top:4px;letter-spacing:.02em}
+.pd-emp,.pd-der{display:flex;flex-direction:column;gap:1px}
+.pd-en{font-size:16px}
+.pd-der{text-align:right;max-width:340px}
+.pd-t{font-size:15px;margin-bottom:6px}
+.pd-pv{margin:6px 0 4px}
+.pd-ln{border-top:1px solid #000;padding-top:6px}
+.pd-tb{width:100%;border-collapse:collapse;margin-top:4px}
+.pd-tb th{border-top:2px solid #000;border-bottom:2px solid #000;padding:3px 4px;font-weight:700;text-align:center;white-space:nowrap}
+.pd-tb td{padding:2px 4px;text-align:center;vertical-align:top}
+.pd-tb tbody tr:last-child td{border-bottom:1px solid #000}
+.pd-tb td.n{text-align:right;white-space:nowrap}
+.pd-tb .l{text-align:left}
+.pd-tb tfoot td{font-weight:700;padding-top:4px}
+.pd-tb tfoot td.n,.pd-c tfoot td{border-top:0}
+.pd-sm{font-size:11.5px}
+.pd-sm th{font-size:11px}
+.pd-tb td.pd-in{padding-left:16px;text-align:left}
+.pd-tb tr.pd-gp td{padding-top:5px}
+.pd-tb .pd-vx{color:#b00000;font-weight:700}
+.pd-tb tr.pd-sh th{border:0;padding:4px 4px 0;font-size:10.5px}
+.pd-tb tr.pd-sh td.pd-lb{vertical-align:middle;font-weight:700;font-size:11.5px}
+.pd-tb tr.pd-pg td{font-size:11px;color:#222}
+.pd-dat{display:flex;flex-wrap:wrap;gap:0;padding:6px 8px;margin-top:6px;border-bottom:1px solid #c9c9c9;color:#333}
+.pd-dat>*{padding:0 12px;border-left:1px solid #999}
+.pd-dat>:first-child{padding-left:0;border-left:0}
+.pd-dk{color:#2d3b63}
+.pd-son{margin:14px 0 0}
+.pd-nota{margin:10px 0 0}
+.pd-an{margin:12px 0 0;color:#b00000}
+.pd-tot{width:auto!important;margin:10px 0 0 auto;border-collapse:collapse}
+.pd-tot th,.pd-tot td{background:none!important;border:0!important;text-transform:none;letter-spacing:0;font-size:13px;color:#000}
+.pd-tot th{text-align:right;padding:1px 14px 1px 0;font-weight:700}
+.pd-tot td{text-align:right;padding:1px 0;min-width:90px}
+.pd-firmas{display:flex;justify-content:space-around;gap:30px;margin-top:70px}
+.pd-firmas span{min-width:200px;border-top:1px solid #000;padding-top:5px;text-align:center}
+.pd-stamp{position:absolute;top:150px;left:50%;transform:translateX(-50%) rotate(-14deg);border:4px solid rgba(176,0,0,.55);color:rgba(176,0,0,.55);font:800 46px/1 Arial,sans-serif;letter-spacing:.12em;padding:6px 18px;pointer-events:none}
+
+/* imprimir o guardar como PDF: solo la hoja abierta */
+@media print{
+  @page{margin:12mm}
+  html:has(body.cq-pr),body.cq-pr{background:#fff!important}
+  body.cq-pr .app,body.cq-pr #win,body.cq-pr #drawer,body.cq-pr #toast{display:none!important}
+  body.cq-pr .ov{position:static!important;background:none!important;padding:0!important;display:block!important}
+  body.cq-pr .ov:not(:last-child){display:none!important}
+  body.cq-pr .dlg{box-shadow:none!important;max-height:none!important;height:auto!important;width:100%!important;background:#fff!important;border-radius:0}
+  body.cq-pr .dh,body.cq-pr .df,body.cq-pr .pv-bar{display:none!important}
+  body.cq-pr .dbd{overflow:visible!important;padding:0!important}
+  body.cq-pr .pv-area{background:none!important;padding:0!important;overflow:visible!important}
+  body.cq-pr .pv-page{zoom:1!important;width:auto!important;min-height:0!important;padding:0!important;box-shadow:none!important}
+  body.cq-pr .pd-tb thead{display:table-header-group}
+  body.cq-pr .pd-tb tr{break-inside:avoid}
+}

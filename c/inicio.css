@@ -1,0 +1,68 @@
+/* Maqueta C · c/inicio.css — Inicio en recuadros: por pagar, pendientes y mercadería que entró. Va después de b/estilos.css. */
+.igrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:12px;margin-bottom:12px}
+.igp{border:1px solid var(--line);border-radius:14px;padding:10px 12px 12px;background:var(--soft);min-width:0}
+.gh{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:0 0 8px}
+.gh h2{font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0}
+.gh select{width:auto;min-height:32px;padding:2px 8px;font-size:13.5px}
+.lnk{border:0;background:none;padding:0;font:inherit;font-size:13.5px;font-weight:700;color:var(--water);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+
+/* el recuadro */
+.tls{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px}
+.tl{display:flex;flex-direction:column;gap:1px;min-width:0;border:1px solid var(--line);border-radius:11px;padding:9px 12px;background:var(--card);text-align:left;font:inherit;color:var(--ink)}
+button.tl{cursor:pointer}
+button.tl:hover{border-color:var(--water)}
+button.tl:focus-visible{outline:2px solid var(--water);outline-offset:2px}
+.tl .k{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl .k svg{flex:none}
+.tl .v{font-size:23px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl .s{font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl.down{background:var(--downbg);border-color:color-mix(in srgb,var(--down) 40%,var(--line))}
+.tl.down .k,.tl.down .v{color:var(--down)}
+.tl.wait{background:var(--waitbg);border-color:color-mix(in srgb,var(--wait) 35%,var(--line))}
+.tl.wait .k,.tl.wait .v{color:var(--wait)}
+.tl.info .v{color:var(--water)}
+.tl.zero .v{color:var(--mute);font-weight:700}
+.tl.zero .k svg{color:var(--up)}
+.tl.open{border-color:var(--water);box-shadow:0 0 0 1px var(--water)}
+.pan{margin-top:8px;border:1px solid var(--line);border-radius:11px;background:var(--card);padding:4px 12px;max-height:300px;overflow:auto}
+.pan .lst li:last-child{border-bottom:0}
+
+/* mercadería: 6 columnas; 3 números + 6 meses arriba, lo que más entró / costó y la lista abajo */
+.tgm{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.tgm>.tch{grid-column:span 2}
+.tgm>.ttop{grid-column:span 3}
+.tgm>.pan{grid-column:1/-1;margin-top:0;padding:0}
+.tch .k{justify-content:space-between;overflow:visible}
+.tch .seg{margin:0;gap:3px;flex-wrap:nowrap}
+.tch .seg button{min-height:24px;padding:1px 9px;font-size:12px}
+.m6{display:flex;gap:4px;margin-top:4px}
+.mcol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;border:0;background:none;padding:0;cursor:pointer;color:inherit;font:inherit;border-radius:6px}
+.mcol .pl{height:46px;width:100%;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}
+.mcol .bar{width:min(22px,60%);background:color-mix(in srgb,var(--water) 45%,var(--card));border-radius:4px 4px 0 0}
+.mcol.on .bar{background:var(--water)}
+.mcol:hover .bar{filter:brightness(1.1)}
+.mcol .ml{line-height:20px;font-size:12px;font-weight:700;color:var(--mute)}
+.mcol.on .ml{color:var(--ink)}
+.mcol:focus-visible{outline:2px solid var(--water);outline-offset:2px}
+.rk3{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rk3 li{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;font-size:13px;border-radius:4px}
+.rk3 li:focus-visible{outline:2px solid var(--water);outline-offset:2px}
+.rk3 .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk3 b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rk3 i{grid-column:1/-1;height:4px;margin-top:2px;border-radius:0 3px 3px 0;background:var(--water)}
+.rk3 li+li i{background:color-mix(in srgb,var(--water) 60%,var(--card))}
+.cil{max-height:300px;overflow:auto}
+
+#ctip{display:none;position:fixed;z-index:70;pointer-events:none;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 22px rgba(15,23,42,.18);padding:6px 10px;max-width:280px;font-size:12.5px}
+#ctip b{display:block;font-size:15px}
+#ctip span{display:block;color:var(--mute)}
+
+@media(max-width:1100px){.tgm{grid-template-columns:repeat(4,minmax(0,1fr))}.tgm>.tch{grid-column:1/-1}.tgm>.ttop{grid-column:span 2}}
+@media(max-width:600px){
+  .tls{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tl .v{font-size:19px}
+  .tgm{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tgm>.ttop{grid-column:1/-1}
+  .gh select{flex:1 1 140px}
+}
+@media print{#ctip{display:none!important}}

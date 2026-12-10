@@ -1,0 +1,35 @@
+/* Maqueta C · c/detalles.css (10-dic-2026) — últimos detalles de la revisión UX (revision_ux_c/REVISION_UX_UI.md:
+   B3, B4, B5, C1, C4, C5). Va después de c/movil.css. Las tablas (letra, celdas, cabeceras) no cambian.
+   C6 (verde del PDF) se cambió directo en c/cxp.css. */
+
+/* B3: aviso al lado de la barra apagada mientras no hay nada marcado (lo pone c/detalles.js) */
+.selh{font-size:13px;color:var(--mute);align-self:center;white-space:nowrap}
+@media (max-width:600px){.selh{display:none}}
+
+/* B4: aire entre los filtros y la tabla, y entre la tabla y lo que sigue (paginador, totales) */
+#view>.scroll:has(>table.tbl){margin-top:16px}
+#view>.scroll:has(>table.tbl)+*{margin-top:12px}
+
+/* B5: el ojo de cada fila se ve igual, pero en pantallas táctiles se puede tocar en un área más grande (relleno invisible) */
+@media (pointer:coarse){
+  .tbl .eye{position:relative}
+  .tbl .eye::after{content:'';position:absolute;inset:-8px -7px}
+}
+
+/* C1: ningún texto menor a 12 px fuera de las tablas (las flechitas ▾ del menú son dibujos) */
+.mbar .bd{font-size:12px}
+.paper .box .k{font-size:12px}
+
+/* C4: el botón principal apagado se ve gris parejo, como los otros apagados (antes celeste borroso sobre azul) */
+.btn.pri:disabled:not(table *){background:var(--card);border-color:var(--line);color:var(--ink)}
+
+/* C5: en modo oscuro, la hoja del detalle de compra y los PDF pasan de blanco puro a blanco hueso: no encandilan.
+   Las líneas y el cebreado de su tabla se oscurecen un poco para que contrasten igual que sobre blanco. Al imprimir siguen blancos. */
+@media screen and (prefers-color-scheme:dark){
+  :root:not([data-theme=light]) :is(.paper,.pv-page){background:#f3f1ec;--card:#f3f1ec}
+  :root:not([data-theme=light]) .paper{--line:#d0d6d2;--soft:#e4e9e6}
+}
+@media screen{
+  :root[data-theme=dark] :is(.paper,.pv-page){background:#f3f1ec;--card:#f3f1ec}
+  :root[data-theme=dark] .paper{--line:#d0d6d2;--soft:#e4e9e6}
+}

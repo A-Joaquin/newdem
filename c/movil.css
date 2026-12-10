@@ -1,0 +1,37 @@
+/* Maqueta C · c/movil.css (10-dic-2026) — mejoras de celular de la revisión UX (revision_ux_c/REVISION_UX_UI.md, B1 y B2).
+   Solo para pantallas de hasta 600 px; en computadora y tablet no cambia nada. Va después de c/armonia.css.
+   B2: encabezado compacto: logo + botones de ayuda en una fila (solo icono), almacén y usuario juntos en la fila de abajo.
+   B1: filtros plegados detrás de «Filtros (n)» (c/movil.js); el buscador queda a la vista; los botones apagados de la barra no se muestran. */
+.fxb{display:none}
+
+@media (max-width:600px){
+  /* ---------- B2: encabezado compacto ---------- */
+  .hrow{padding:8px 12px;gap:8px}
+  .app.c .top{display:contents}
+  .brandc{flex:1;min-width:0;order:0}
+  .brandc .logo{width:32px;height:32px;font-size:15px}
+  .brandc small{font-size:11px}
+  .top .grow{display:none}
+  .top>.btn.sm{order:1;width:40px;min-width:40px;height:40px;min-height:40px;padding:0;font-size:0;display:inline-grid;place-items:center;border-radius:10px}
+  .top>.btn.sm svg{width:18px;height:18px}
+  .top>.btn.sm:not(:has(svg))::before{content:'?';font-size:17px;font-weight:800}
+  .hrow::after{content:'';flex-basis:100%;order:2}
+  .top>label{order:3;flex:1 1 0;min-width:0;font-size:0;gap:0}
+  .top>label select{width:100%;min-width:0;font-size:16px;min-height:40px;padding-block:4px}
+  .top>.ch{order:4;flex-basis:100%;text-align:center}
+  .mrow{padding:2px 8px 4px;gap:2px 10px}
+  .mbar{gap:0}
+  .mbar .mi{padding:6px 8px;gap:5px}
+  .mbar .mi .ic{display:none}
+  .cfoot{font-size:12px;gap:4px 10px}
+  .cfoot button{padding:2px 8px;min-height:28px;font-size:12px}
+
+  /* ---------- B1: filtros plegados ---------- */
+  .fxb{display:inline-flex;align-items:center;flex:none;min-height:42px;white-space:nowrap}
+  .fxb.on{border-color:var(--water);color:var(--water)}
+  #view>:is(.tbar,.bar) input[type=search]{flex:1 1 140px;min-width:0}
+  #view>:is(.tbar,.bar) input.fxw[type=search]{flex-basis:100%}
+  #view.fx-c>:is(.tbar,.bar) :is(select,label.cld,.seg){display:none!important}
+  #view.fx-c>.bar.clf{display:none}
+  #view>.tbar>.btn:disabled{display:none}
+}

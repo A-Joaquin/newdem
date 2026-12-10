@@ -1,0 +1,94 @@
+# Demo · prueba de flujos de Inventario y Compras
+
+Esta es la copia de la opción C que van a probar el dueño y los trabajadores. Empieza con pocos datos de ejemplo, uno o dos por cada caso. Todos esos datos se cargaron **usando la pantalla del sistema**: un programa hizo los clics y escribió en los campos como lo haría una persona, sin meter datos por código.
+
+- **Abrir el demo:** `index.html`. El botón «Reiniciar datos» vuelve a estos datos de ejemplo.
+- **Fechas:** los datos se corren solos para que «hoy» sea siempre el día en que se abre el demo.
+- **Volver a cargarlo todo** (desde `pruebas/`):
+
+  ```
+  node correr.js 1 2026-10-20 -
+  node correr.js 2 2026-11-12 1
+  node correr.js 3 2026-11-28 2
+  node correr.js 4 2026-12-10 3
+  node correr.js final 4
+  ```
+
+  El último comando escribe `datos-demo.js`.
+
+## Casos probados (85 comprobaciones, todas bien)
+
+### Inventario
+
+| Caso | Qué se hizo |
+|---|---|
+| I1 | Categorías, con una subcategoría (GOTEROS dentro de RIEGO POR GOTEO) |
+| I2 | Líneas y marcas |
+| I3 | Producto que ya estaba en el almacén (sin compra), con su proveedor |
+| I4 | Producto que llegó con su compra (factura al contado) |
+| I5 | Producto con presentación (bolsa de 100) |
+| I6 | Producto con lote y vencimiento |
+| I7 | Producto con mínimo (queda bajo el mínimo) |
+| I8 | Producto del otro almacén (Tienda Quillacollo), con presentación por rollo |
+| I9 | Servicio |
+| I10 | Kit con sus componentes |
+| I11 | Registro a medias («Guardar y seguir después») |
+| I12 | Proveedor «No sé» (queda en Proveedor desconocido) |
+| I13 | Retomar el registro a medias y terminarlo con su compra |
+| I14 | **Producto nuevo que todavía no hay** (se va a pedir). Es el arreglo 1. |
+| I15 | Cambiar el mínimo; Inicio avisa «Bajo el mínimo» |
+| I16 | Cambiar el precio de venta a mano |
+| I17 | Duplicar un producto para crear otra medida (también sin existencia) |
+| I18 | Desactivar un servicio que ya no se ofrece |
+| I19 | «+ Agregar cantidad» desde el producto (registra su compra) |
+| I20 | Stock filtrado por «Bajo el mínimo» y movimientos de un producto |
+
+### Compras
+
+| Caso | Qué se hizo |
+|---|---|
+| C1 | Proveedores con NIT o CI, días y límite de crédito |
+| C2 | Compra al contado con factura; el costo sube y el precio también |
+| C3 | Compra por bolsa, con descuento por pieza y flete aparte |
+| C4 | Compra a crédito en 2 cuotas, con anticipo, para la Tienda |
+| C5 | Compra a crédito de un producto con lote |
+| C6 | Orden de compra |
+| C7 | Pago a cuenta de una cuota (con recibo) |
+| C8 | Anular una compra: primero se anula su pago |
+| C9 | Recibir la orden de compra cuando llegó incompleta |
+| C10 | El almacenero compra más barato; la bajada de precio espera al dueño, que baja una y mantiene otra |
+| C11 | Compra registrada tarde («registrada 4 días después») |
+| C12 | «No tengo el documento ahora»: queda pendiente en Inicio |
+| C13 | Nota de venta sin número, pagada por QR |
+| C14 | Descuento en % sobre el total y total del documento |
+| C15 | Pago múltiple de lo vencido |
+| C16 | Corregir una compra (llegaron menos) |
+| C17 | Proveedor repetido: el sistema avisa y abre el que ya existía |
+| C18 | Unir dos proveedores que son el mismo |
+| C19 | Asignar el proveedor de existencias de origen desconocido |
+| C20 | Pedido sugerido → orden de compra → WhatsApp |
+| C21 | Orden de compra de un producto nuevo sin existencia |
+| C22 | «Copiar sus productos» de la última compra, con foto del documento |
+| C23 | Compra sin documento |
+| C24 | Compra en preparación (queda en «Compras a medias») |
+| C25 | Completar el N° de documento que faltaba |
+| C26 | Agregar la foto a una compra que no tenía |
+| C27 | Pago registrado por error y anulado |
+| C28 | Estado de cuenta e informe general |
+
+## Errores del sistema encontrados y arreglados (solo en el demo)
+
+1. **No se podía registrar un producto que todavía no hay.** El asistente de «Nuevo producto» siempre pedía una cantidad mayor que 0, y lo mismo pasaba al duplicar un producto. Esto impedía, por ejemplo, registrar un producto nuevo para pedirlo con una orden de compra.
+   - **Arreglo:** en el paso «Cantidad y costo» hay una casilla nueva, «Todavía no hay en el almacén».
+     - Con ella se pide solo un costo estimado (para el precio de venta) y el proveedor es opcional.
+     - El producto queda con stock 0, sin documento y sin aparecer en «Proveedor desconocido».
+   - **Archivos:** `b/productos.js` (`llDe`, `sinErr`, `sinUI`, `ceroDo`) y el texto de la pantalla final en `b/llegadas.js`.
+2. **Inicio › «Vencido» nombraba a un solo proveedor**, aunque la suma incluía a varios. Por ejemplo, Bs 237 = RIEGO ANDINO 65 + FERRETERÍA 172.
+   - **Arreglo:** ahora dice «2 proveedores · desde hace 5 días». «Vence en 7 días» se cambió igual.
+   - **Archivo:** `c/inicio.js`.
+
+## Observaciones que no se arreglaron
+
+- **Movimientos de un producto:** una compra corregida vuelve a entrar con la fecha de su documento, pero se lista en el orden en que se registró. El saldo cuadra, aunque las fechas se ven desordenadas.
+- **Vencimiento de un lote:** no hay dónde corregirlo si el lote entró como existencia, sin compra. Si entró con una compra, se corrige con «Corregir compra».
+- **Pedido sugerido por proveedor:** solo muestra lo que ya se le compró a ese proveedor. Un producto nuevo, sin compras, se agrega a mano en la orden (caso C21).

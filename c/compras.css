@@ -1,0 +1,99 @@
+/* Maqueta C · c/compras.css — lista de compras con sus productos (como SIESAM). Va después de b/estilos.css. */
+.clf{margin-bottom:10px}
+.clf .seg{margin:0;gap:4px}
+.clf .seg button{min-height:34px;padding:4px 12px;font-size:13.5px}
+.clf select{width:auto;max-width:220px}
+.cldet .seg{margin:0;gap:4px;flex-wrap:nowrap}
+.cldet .seg button{min-height:34px;padding:4px 12px;font-size:13.5px}
+.cld{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--mute)}
+.cld input{width:auto;min-height:34px;padding:3px 8px}
+.cld.on input{border-color:var(--water);box-shadow:0 0 0 1px var(--water)}
+#cl-q{max-width:300px}
+
+/* cada compra es un grupo (tbody): datos a la izquierda, sus productos al medio, total, pago y estado a la derecha */
+.tbl.lcp{min-width:1080px}
+.tbl.lcp td{vertical-align:top}
+.tbl.lcp tbody.cg{cursor:pointer}
+.tbl.lcp tbody.cg>tr:first-child>td{border-top:2px solid var(--line)}
+.tbl.lcp tbody.cg>tr>td{border-bottom:0}
+.tbl.lcp tbody.cg:nth-of-type(even)>tr>td{background:color-mix(in srgb,var(--soft) 70%,var(--card))}
+.tbl.lcp tbody.cg:hover>tr>td{background:color-mix(in srgb,var(--water) 7%,var(--card))}
+.tbl.lcp tbody.cg.sel>tr>td{background:var(--wbg)}
+.tbl.lcp tbody.cg.sel>tr:first-child>td.ck{box-shadow:inset 4px 0 0 var(--water)}
+.tbl.lcp td.ck{width:30px}
+.tbl.lcp td.cfe{white-space:nowrap;width:1%}
+.tbl.lcp td.cpr{min-width:150px;max-width:220px}
+.tbl.lcp td.ln{max-width:300px;min-width:180px}
+.tbl.lcp td.ln .el{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbl.lcp td.ln .mq{display:none}
+.tbl.lcp td.lq,.tbl.lcp td.lc,.tbl.lcp td.ld,.tbl.lcp td.lm,.tbl.lcp td.cto,.tbl.lcp tfoot td{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl.lcp td.lq .hint{margin-left:1px}
+.tbl.lcp td.ld{color:var(--mute)}
+.tbl.lcp td.ln,.tbl.lcp td.lq,.tbl.lcp td.lc,.tbl.lcp td.ld,.tbl.lcp td.lm,.tbl.lcp td.more{padding-top:3px;padding-bottom:3px}
+.tbl.lcp tbody.cg>tr:first-child>td.ln,.tbl.lcp tbody.cg>tr:first-child>td.lq,.tbl.lcp tbody.cg>tr:first-child>td.lc,.tbl.lcp tbody.cg>tr:first-child>td.ld,.tbl.lcp tbody.cg>tr:first-child>td.lm{padding-top:7px}
+.tbl.lcp tbody.cg>tr:last-child>td{padding-bottom:8px}
+.tbl.lcp td.cto b{font-size:14.5px}
+.tbl.lcp td.cpa{white-space:nowrap}
+.tbl.lcp td.cpa .vx{color:var(--down);font-weight:700}
+.tbl.lcp td.ces{white-space:nowrap}
+.tbl.lcp td.ces .sal{display:inline-block;margin-top:3px;font-variant-numeric:tabular-nums}
+.tbl.lcp td.ey{width:1%;white-space:nowrap}
+.tbl.lcp td.pres .hint{display:block;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbl.lcp tfoot td{border-top:2px solid var(--line);background:var(--th);font-weight:700;padding-top:8px;padding-bottom:8px}
+.tbl.lcp tfoot .ftl{color:var(--mute)}
+.tbl.lcp.res{min-width:900px}
+
+/* teléfono: cada compra es una tarjeta */
+@media(max-width:600px){
+  .tbl.lcp,.tbl.lcp.res{min-width:0}
+  .tbl.lcp thead{display:none}
+  .tbl.lcp,.tbl.lcp tfoot,.tbl.lcp tfoot tr{display:block}
+  .tbl.lcp tbody.cg{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;border:1px solid var(--line);border-radius:12px;margin:0 0 10px;padding:10px 12px;background:var(--card)}
+  .tbl.lcp tbody.cg>tr{display:contents}
+  .tbl.lcp tbody.cg td{border:0!important;padding:1px 0!important;background:none!important;box-shadow:none!important;max-width:none;min-width:0;width:auto}
+  .tbl.lcp tbody.cg.sel{border-color:var(--water);box-shadow:0 0 0 1px var(--water);background:var(--wbg)}
+  .tbl.lcp td.ck,.tbl.lcp td.lq,.tbl.lcp td.lc,.tbl.lcp td.ld,.tbl.lcp td.ey{display:none}
+  .tbl.lcp td.cpr{grid-column:1;order:1}
+  .tbl.lcp td.ces{grid-column:2;order:1;text-align:right}
+  .tbl.lcp td.cfe{grid-column:1;order:2}
+  .tbl.lcp td.cto{grid-column:2;order:2;text-align:right}
+  .tbl.lcp td.cpa{grid-column:1/-1;order:3;white-space:normal;padding-bottom:6px!important}
+  .tbl.lcp td.cpa br{display:none}.tbl.lcp td.cpa .hint::before{content:' · '}
+  .tbl.lcp td.pres{grid-column:1/-1}
+  .tbl.lcp td.ln,.tbl.lcp td.pres{order:4;border-top:1px solid var(--line)!important;padding-top:5px!important}
+  .tbl.lcp td.ln{grid-column:1}
+  .tbl.lcp td.ln .mq{display:block;font-size:12.5px;color:var(--mute)}
+  .tbl.lcp td.lm{grid-column:2;order:4;text-align:right;border-top:1px solid var(--line)!important;padding-top:5px!important}
+  .tbl.lcp td.more{grid-column:1/-1;order:5;padding-top:6px!important}
+  .tbl.lcp td.pres .hint{max-width:none;white-space:normal}
+  .tbl.lcp tfoot tr{display:flex;flex-wrap:wrap;gap:4px 12px}
+  .tbl.lcp tfoot td{display:block;border:0;background:none;padding:4px 0}
+  #cl-q{max-width:none}
+}
+
+/* planilla de compra de la C: documento por botones, «no tiene número», aviso de duplicada */
+.cx-doc{display:grid;gap:12px 14px;grid-template-columns:repeat(6,minmax(0,1fr));align-items:start}
+.cx-s1{grid-column:span 1}.cx-s2{grid-column:span 2}.cx-s3{grid-column:span 3}.cx-s4{grid-column:span 4}
+.cx-pv{display:flex;gap:6px}.cx-pv select{flex:1;min-width:0}.cx-pv .btn{white-space:nowrap}
+@media (max-width:860px){.cx-doc{grid-template-columns:1fr 1fr}.cx-doc>*{grid-column:span 2}.cx-doc>.cx-s1{grid-column:span 1}}
+.cx-tc .seg{margin:0;gap:4px}
+.cx-tc .seg button{min-height:38px;padding:6px 14px}
+.cx-nopt{gap:0;padding-top:16px}
+.cx-nopt .chk{min-height:30px;font-size:14px}
+.cx-dup{margin:12px 0 0;line-height:1.45}
+.cx-dup .bar{margin-top:8px;gap:6px}
+.cx-dup .bar .hint{color:inherit;opacity:.85}
+.cx-vx{color:var(--down);font-weight:700}
+/* compra registrada: historial y pagos anulados */
+.cx-tl{list-style:none;margin:8px 0 4px 6px;padding:0 0 0 16px;border-left:2px solid var(--line)}
+.cx-tl>li{position:relative;padding:2px 0 12px 4px;font-size:14px}
+.cx-tl>li::before{content:"";position:absolute;left:-23px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--card);border:2px solid var(--mute)}
+.cx-tl>li.cx-reg::before{border-color:var(--up);background:var(--up)}
+.cx-tl>li.cx-cor::before{border-color:var(--water);background:var(--water)}
+.cx-tl>li.cx-pan::before,.cx-tl>li.cx-anu::before{border-color:var(--down);background:var(--down)}
+.cx-tl>li:last-child{padding-bottom:2px}
+.cx-when{color:var(--mute);font-variant-numeric:tabular-nums;margin-right:4px}
+.cx-mot{margin-top:2px}
+.cx-tl ul{margin:4px 0 0;padding-left:18px;color:var(--mute)}
+.paper tr.cx-anu td{color:var(--mute);text-decoration:line-through}
+.paper tr.cx-anu td:first-child{text-decoration:none}

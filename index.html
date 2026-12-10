@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Demo · Riego gestión</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b/estilos.css">
+<link rel="stylesheet" href="c/menu.css">
+<link rel="stylesheet" href="c/inicio.css">
+<link rel="stylesheet" href="c/compras.css">
+<link rel="stylesheet" href="c/cxp.css">
+<link rel="stylesheet" href="c/extras.css">
+<link rel="stylesheet" href="c/armonia.css">
+<link rel="stylesheet" href="c/movil.css">
+<link rel="stylesheet" href="c/detalles.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const h=c.closest('table').rows[0].cells[i];c.dataset.l=h?h.textContent:''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<!-- Demo para el dueño y los trabajadores: es la maqueta C tal cual (menú como SIESAM), copiada el 10-dic-2026.
+     Los datos de ejemplo NO están escritos en código: se cargaron usando las pantallas del sistema (pruebas/casos.js),
+     un poco de cada caso de Inventario y Compras, y quedaron guardados en datos-demo.js; demo.js los carga al abrir
+     y «Reiniciar datos» vuelve a ellos. Por ahora los datos viven solo en la pestaña: más adelante se guardarán en Google Sheets.
+     Archivos: b/* y c/* = maqueta C; demo.js + datos-demo.js = arranque del demo; pruebas/ = la carga por pantalla y sus resultados. -->
+<div class="app c">
+  <header class="chd" id="chd">
+    <div class="hrow">
+      <div class="brandc"><span class="logo" aria-hidden="true">R</span><div><b>Riego · gestión</b><small>Demo para probar</small></div></div>
+      <div class="top" id="top"></div>
+    </div>
+    <div class="mrow">
+      <nav class="mbar" id="nav" aria-label="Menú principal"></nav>
+      <div class="cfoot"><button id="reset" type="button" title="Vuelve a los datos de ejemplo del demo: se borra lo que hayas cargado">Reiniciar datos</button></div>
+    </div>
+  </header>
+  <div class="main">
+    <main class="view" id="view"></main>
+  </div>
+</div>
+<div id="drawer"></div>
+<div id="win"></div><div id="mods"></div>
+<div id="toast"></div>
+<script src="b/nucleo.js"></script>
+<script src="b/reglas.js"></script>
+<script src="b/piezas.js"></script>
+<script src="b/inicio.js"></script>
+<script src="b/productos.js"></script>
+<script src="b/llegadas.js"></script>
+<script src="b/inventario.js"></script>
+<script src="b/compras.js"></script>
+<script src="b/proveedores.js"></script>
+<script src="b/ordenes.js"></script>
+<script src="b/mejoras.js"></script>
+<script src="c/inicio.js"></script>
+<script src="c/compras.js"></script>
+<script src="c/reglas.js"></script>
+<script src="c/compra.js"></script>
+<script src="c/cxp.js"></script>
+<script src="c/proveedores.js"></script>
+<script src="c/extras.js"></script>
+<script src="datos-demo.js"></script>
+<script src="demo.js"></script>
+<script src="b/app.js"></script>
+<script src="c/menu.js"></script>
+<script src="c/movil.js"></script>
+<script src="c/detalles.js"></script>
+</body>
+</html>

@@ -1,0 +1,365 @@
+/* Demo · pruebas/casos.js — los casos de Inventario y Compras, cargados por la pantalla como lo haría una persona.
+   Poca información por caso: lo justo para que el dueño y los trabajadores vean cada situación.
+   Cada fase es un «día» distinto (correr.js le pone la fecha); los datos pasan de una fase a la siguiente. */
+const VX=()=>{const p=pantalla();return{b:p.botones.filter(b=>!/Reportar mejora|^Inicio$|Guía|Mejoras rep|Reiniciar|Inventario ▾|Compras ▾/.test(b)).join(' | '),c:p.campos.filter(c=>!/^Almacén Almac|^Usuario Due/.test(c))}};
+const prod=n=>S.prods.find(p=>p.n===n);
+const stk=(n,alm=1)=>{const p=prod(n);return p?PA(p.id,alm)||{}:{}};
+const prov=n=>S.provs.find(p=>p.n===n)||S.provs.find(p=>p.n.startsWith(n));
+async function usuario(r){await elegir(document.querySelector('#top select[data-b="rol"]'),r)}
+async function almacen(a){await elegir(document.querySelector('#top select[data-b="alm"]'),a)}
+
+const porB=(suf,en)=>[...(en||capa()).querySelectorAll('[data-b]')].filter(vis).find(e=>e.dataset.b.endsWith(suf));
+/* Inventario › Nuevo producto, paso 1 */
+async function datosProducto(o){
+  await menu('Inventario','Nuevo producto');
+  if(o.tipo)await clic(o.tipo);
+  await escribir('Nombre',o.n);
+  if(o.categ)await elegir('Categoría',o.categ);
+  if(o.linea)await elegir('Línea',o.linea);
+  if(o.marca)await elegir('Marca',o.marca);
+  if(o.uni)await elegir('Unidad base',o.uni);
+  if(o.ubic)await elegir('Ubicación',o.ubic);
+  if(o.lote)await marcar('Maneja lote y vencimiento');
+  if(o.min)await escribir('Mínimo',o.min);
+  if(o.max)await escribir('Máximo',o.max);
+}
+
+/* Compras › Nueva compra: encabezado, productos y pago. L = [[producto, cantidad, costo, {pres, desc, lote, venc}]] */
+async function nuevaCompra(o){
+  await menu('Compras','Nueva compra');
+  await elegir('Proveedor',o.prov);
+  if(o.fecha)await escribir('Fecha de la compra',o.fecha);
+  if(o.alm)await elegir('Entra a',o.alm);
+  await clic(o.doc||'Factura');
+  if(o.nc)await escribir('N° del documento',o.nc);
+  if(o.obs)await escribir('Observación',o.obs);
+  for(const [n,q,c,x={}] of o.L){
+    await escribir('Agregar producto',n);await clic(n);
+    const i=S.cf.lines.length-1;
+    if(x.pres)await elegir(porB('lines.'+i+'.pres'),x.pres);
+    await escribir(porB('lines.'+i+'.q'),q);await escribir(porB('lines.'+i+'.costo'),c);
+    if(x.desc){if(!porB('lines.'+i+'.desc'))await clic('+ Descuento por producto');await escribir(porB('lines.'+i+'.desc'),x.desc)}
+    if(x.lote){await escribir(porB('lines.'+i+'.lote'),x.lote);await escribir(porB('lines.'+i+'.venc'),x.venc)}
+  }
+  for(const [t,d,m] of o.G||[]){if(!porB('gastos.0.monto'))await clic('+ Gastos externos');await clic('+ Adjuntar gasto externo');const i=S.cf.gastos.length-1;await elegir(porB('gastos.'+i+'.tipo'),t);await escribir(porB('gastos.'+i+'.d'),d);await escribir(porB('gastos.'+i+'.monto'),m)}
+  if(o.sinNum)await marcar('El documento no tiene número');
+  if(o.faltaDoc)await marcar('No tengo el documento ahora');
+  if(o.desc){await escribir('Descuento sobre el total',o.desc);if(o.dm)await elegir('Descuento sobre el total en Bs o %',o.dm)}
+  if(o.totalDoc)await escribir('Total que dice el documento',o.totalDoc);
+  if(o.credito){await clic('A crédito');if(o.cuotas)await escribir('Cuotas',o.cuotas);if(o.anticipo)await escribir('Anticipo',o.anticipo)}
+  else{await clic('Al contado');if(o.met)await elegir('Pagado con',o.met)}
+}
+async function confirmar(){await clic('Revisar y confirmar');await clic('Confirmar compra')}
+/* el elemento más chico (fila, li, tarjeta) que contiene el texto y un botón */
+const cajaDe=t=>{const q=T(t);return[...capa().querySelectorAll('li,tr,.row,.card,div')].filter(vis).filter(e=>T(e.innerText).includes(q)&&e.querySelector('button')).sort((a,b)=>a.innerText.length-b.innerText.length)[0]||null};
+const FASES={
+/* ===================== FASE 1 · 20-oct: el dueño arranca el sistema ===================== */
+1:async()=>{
+  await caso('I1','Categorías (y una subcategoría)',async()=>{
+    await menu('Inventario','Categorías');
+    for(const [d,c,padre] of [['TUBERÍA','Tubería'],['ACCESORIOS PVC','Accesorio'],['RIEGO POR GOTEO','Goteo'],['GOTEROS','Gotero','RIEGO POR GOTEO'],['ASPERSIÓN','Aspersión'],['BOMBAS Y FILTROS','Bomba'],['PEGAMENTOS','Pegamento'],['SERVICIOS','Servicio']]){
+      await clic('+ Nuevo');await escribir('Descripción',d);await escribir('Descripción corta',c);if(padre)await elegir('Categoría padre',padre);await clic('Guardar');
+    }
+    ver(S.categs.length===8,'8 categorías guardadas',S.categs.length);
+    ver(S.categs.find(c=>c.n==='GOTEROS')?.padre===S.categs.find(c=>c.n==='RIEGO POR GOTEO')?.id,'GOTEROS queda dentro de RIEGO POR GOTEO');
+  });
+  await caso('I2','Líneas y marcas',async()=>{
+    await menu('Inventario','Líneas y marcas');
+    for(const n of ['Tubería PVC','Riego por goteo','Aspersión','Bombas y filtros','Pegamentos y sellos','Servicios']){await clic('+ Nueva línea');await escribir('Nombre',n);await clic('Guardar')}
+    for(const n of ['Plastiforte','Netafim','Rain Bird','Pedrollo','Genérico (sin marca)']){await clic('+ Nueva marca');await escribir('Nombre',n);await clic('Guardar')}
+    ver(S.cats.length===6&&S.marcas.length===5,'6 líneas y 5 marcas',S.cats.length+' / '+S.marcas.length);
+  });
+  await caso('C1','Proveedores nuevos (con y sin crédito)',async()=>{
+    await menu('Compras','Proveedores');
+    for(const [n,td,nit,cel,dias,lim] of [['PLASTIRIEGO S.R.L.','NIT','1023456027','70711223','30','15000'],['RIEGO ANDINO IMPORTACIONES LTDA.','NIT','3145678012','76022334','45','20000'],['FERRETERÍA SAN MARTÍN','CI','4567890','79988776','15','3000'],['HIDRO SUR','NIT','2876543019','72233445','0','0']]){
+      await clic('+ Nuevo');await elegir(campo('Documento'),td);
+      const D=[...capa().querySelectorAll('input')].find(i=>i.dataset.b?.endsWith('.nit'));await escribir(D,nit);
+      await escribir('Razón social',n);await escribir('Celular',cel);await escribir('Días de crédito',dias);await escribir('Límite de crédito',lim);await clic('Guardar');
+    }
+    ver(S.provs.filter(p=>!p.anon).length===4,'4 proveedores',S.provs.length);
+    ver(prov('HIDRO SUR')?.dias==0,'HIDRO SUR queda solo al contado');
+  });
+  await caso('I3','Producto con existencia que ya estaba (sin compra)',async()=>{
+    await datosProducto({n:'Tubo PVC 1/2" × 6 m',categ:'TUBERÍA',linea:'Tubería PVC',marca:'Plastiforte',uni:'Pieza',ubic:'Estante A',min:'20',max:'200'});
+    await clic('Sin compra · ya estaba en el almacén');await clic('Siguiente: cantidad y costo →');
+    await escribir('Cantidad que hay','40');await escribir('Costo por pieza','23,50');await elegir('Proveedor (opcional)','PLASTIRIEGO');
+    await clic('Siguiente: precio de venta →');await escribir('Margen %','30');await clic('✓ Registrar producto');await clic('Cerrar');
+    const a=stk('Tubo PVC 1/2" × 6 m');ver(a.stock===40,'stock 40 pza',a.stock);ver(a.prom===23.5,'costo 23,50',a.prom);ver(a.precio>0,'tiene precio de venta',a.precio);
+  });
+  await caso('I4','Producto que llegó de un proveedor (con compra)',async()=>{
+    await datosProducto({n:'Codo PVC 1/2" × 90°',categ:'ACCESORIOS PVC',linea:'Tubería PVC',marca:'Plastiforte',uni:'Unidad',ubic:'Estante B',min:'100',max:'800'});
+    await clic('Con compra · llegó de un proveedor');await clic('Siguiente: llegadas →');
+    await elegir('Proveedor de la llegada 1','PLASTIRIEGO');await escribir('Cantidad de la llegada 1','200');await escribir('Costo por pieza de la llegada 1','1,55');
+    await clic('Siguiente: precio de venta →');await escribir('Margen %','60');await clic('Siguiente: las compras →');
+    await elegir('Documento','Factura');await escribir('N° del documento','4521');await clic('Al contado');await elegir('Pagado con','Efectivo');
+    await clic('Registrar producto y 1 compra');await clic('Cerrar');
+    const a=stk('Codo PVC 1/2" × 90°');ver(a.stock===200,'stock 200 u',a.stock);
+    const c=S.compras.find(c=>c.nc==='4521');ver(c&&c.estado==='VIGENTE','quedó registrada la compra Factura 4521',c?.estado);
+  });
+  await caso('I5','Producto con presentación (bolsa de 100)',async()=>{
+    await datosProducto({n:'Gotero autocompensado 4 L/h',categ:'GOTEROS',linea:'Riego por goteo',marca:'Netafim',uni:'Unidad',ubic:'Estante C',min:'500',max:'3000'});
+    await clic('+ Agregar presentación');
+    await escribir(porB('pres.0.n'),'Bolsa 100 u');await escribir(porB('pres.0.factor'),'100');
+    await clic('Sin compra · ya estaba en el almacén');await clic('Siguiente: cantidad y costo →');
+    await escribir('Cantidad que hay','500');await escribir('Costo por','0,80');await elegir('Proveedor (opcional)','RIEGO ANDINO');
+    await clic('Siguiente: precio de venta →');await escribir('Margen %','80');await clic('✓ Registrar producto');await clic('Cerrar');
+    const p=prod('Gotero autocompensado 4 L/h');ver(p?.pres?.[0]?.factor==100,'presentación Bolsa 100 u',JSON.stringify(p?.pres));ver(stk(p.n).stock===500,'stock 500 u',stk(p.n).stock);
+  });
+  await caso('I6','Producto con lote y vencimiento',async()=>{
+    await datosProducto({n:'Pegamento PVC 1/4 gal',categ:'PEGAMENTOS',linea:'Pegamentos y sellos',marca:'Genérico',uni:'Pieza',ubic:'Estante B',lote:true,min:'6',max:'30'});
+    await clic('Sin compra · ya estaba en el almacén');await clic('Siguiente: cantidad y costo →');
+    await escribir('Cantidad que hay','6');await escribir('Costo por','38');await escribir('Lote','P-2610');await escribir('Vence','2027-10-31');
+    await clic('Siguiente: precio de venta →');await escribir('Margen %','35');await clic('✓ Registrar producto');await clic('Cerrar');
+    const L=S.lotes.filter(l=>l.pid===prod('Pegamento PVC 1/4 gal')?.id);ver(L.length===1&&L[0].num==='P-2610'&&L[0].venc==='2027-10-31','lote P-2610 con vencimiento',JSON.stringify(L).slice(0,120));
+  });
+  await caso('I7','Producto con poca existencia (bajo el mínimo)',async()=>{
+    await datosProducto({n:'Aspersor de impacto 1/2"',categ:'ASPERSIÓN',linea:'Aspersión',marca:'Rain Bird',uni:'Unidad',ubic:'Estante C',min:'10',max:'60'});
+    await clic('Sin compra · ya estaba en el almacén');await clic('Siguiente: cantidad y costo →');await escribir('Cantidad que hay','3');await escribir('Costo por','66');await elegir('Proveedor (opcional)','RIEGO ANDINO');
+    await clic('Siguiente: precio de venta →');await escribir('Margen %','35');await clic('✓ Registrar producto');await clic('Cerrar');
+    const a=stk('Aspersor de impacto 1/2"');ver(a.stock===3&&a.min==10,'3 u con mínimo 10',a.stock+' / '+a.min);
+  });
+  await caso('I8','Producto del otro almacén (Tienda Quillacollo)',async()=>{
+    await almacen('Tienda Quillacollo');
+    await datosProducto({n:'Manguera de goteo 16 mm',categ:'RIEGO POR GOTEO',linea:'Riego por goteo',marca:'Netafim',uni:'Metro',min:'200',max:'2000'});
+    await clic('+ Agregar presentación');await escribir(porB('pres.0.n'),'Rollo 100 m');await escribir(porB('pres.0.factor'),'100');
+    await clic('Sin compra · ya estaba en el almacén');await clic('Siguiente: cantidad y costo →');await escribir('Cantidad que hay','300');await escribir('Costo por','2,05');
+    await clic('Siguiente: precio de venta →');await escribir('Margen %','45');await clic('✓ Registrar producto');await clic('Cerrar');
+    ver(stk('Manguera de goteo 16 mm',2).stock===300,'300 m en Tienda Quillacollo',stk('Manguera de goteo 16 mm',2).stock);
+    ver(!stk('Manguera de goteo 16 mm',1).stock,'0 m en Almacén central',stk('Manguera de goteo 16 mm',1).stock);
+    await almacen('Almacén central');
+  });
+  await caso('I9','Servicio (no lleva stock)',async()=>{
+    await datosProducto({tipo:'Servicio',n:'Instalación de riego por goteo (por m²)',categ:'SERVICIOS',linea:'Servicios'});
+    await escribir('Precio final','12');await clic('Guardar producto');
+    await clic('Cerrar');
+    const p=prod('Instalación de riego por goteo (por m²)');ver(p?.tipo==='SERVICIO','registrado como servicio',p?.tipo);
+  });
+  await caso('I10','Kit (varios productos juntos)',async()=>{
+    await datosProducto({tipo:'Kit',n:'Kit riego jardín 20 m²',categ:'RIEGO POR GOTEO',linea:'Riego por goteo'});
+    for(const [n,q] of [['Gotero autocompensado','40'],['Tubo PVC 1/2"','2'],['Codo PVC 1/2"','10']]){
+      await clic('+ Agregar componente');const i=S.pf.comp.length-1;await elegir(porB('comp.'+i+'.pid'),n);await escribir(porB('comp.'+i+'.q'),q);
+    }
+    await escribir('Margen %','25');await clic('Guardar producto');await clic('Cerrar');
+    const p=prod('Kit riego jardín 20 m²');ver(p?.tipo==='KIT'&&p.comp?.length>=2,'kit con sus componentes',JSON.stringify(p?.comp));
+  });
+  await caso('I11','Producto a medias: guardar y seguir después',async()=>{
+    await datosProducto({n:'Bomba periférica 1/2 HP',categ:'BOMBAS Y FILTROS',linea:'Bombas y filtros',marca:'Pedrollo',uni:'Pieza',ubic:'Patio',min:'2',max:'8'});
+    await clic('Guardar y seguir después');
+    ver(S.drafts.length===1,'queda en «Registros sin terminar»',S.drafts.length);ver(!prod('Bomba periférica 1/2 HP'),'todavía no es un producto');
+  });
+  await caso('I12','Existencia de proveedor desconocido',async()=>{
+    await datosProducto({n:'Filtro de anillas 1"',categ:'BOMBAS Y FILTROS',linea:'Bombas y filtros',marca:'Genérico',uni:'Pieza',ubic:'Estante C',min:'4',max:'20'});
+    await clic('Sin compra · ya estaba en el almacén');await clic('Siguiente: cantidad y costo →');await escribir('Cantidad que hay','6');await escribir('Costo por','85');await elegir('Proveedor (opcional)','No sé');
+    await clic('Siguiente: precio de venta →');await escribir('Margen %','30');await clic('✓ Registrar producto');await clic('Cerrar');
+    ver(prodsAnon().some(p=>p.n==='Filtro de anillas 1"'),'aparece en «Proveedor desconocido»');
+  });
+},
+/* ===================== FASE 2 · 12-nov: compras del mes ===================== */
+2:async()=>{
+  await caso('C2','Compra al contado con factura (el costo sube)',async()=>{
+    await nuevaCompra({prov:'PLASTIRIEGO',doc:'Factura',nc:'4610',L:[['Tubo PVC 1/2" × 6 m','60','24'],['Codo PVC 1/2" × 90°','300','1,60']],met:'Efectivo'});
+    await confirmar();
+    ver(stk('Tubo PVC 1/2" × 6 m').stock===100,'Tubo: 40 + 60 = 100',stk('Tubo PVC 1/2" × 6 m').stock);
+    ver(stk('Codo PVC 1/2" × 90°').stock===500,'Codo: 200 + 300 = 500',stk('Codo PVC 1/2" × 90°').stock);
+    ver(stk('Tubo PVC 1/2" × 6 m').precio===31.5,'el precio del tubo subió a 31,50 (recomendado)',stk('Tubo PVC 1/2" × 6 m').precio);
+  });
+  await caso('I13','Retomar el producto a medias (llegó con su compra)',async()=>{
+    await menu('Inicio');await clic('Registros sin terminar');await clic('Continuar');
+    await clic('Con compra · llegó de un proveedor');await clic('Siguiente: llegadas →');
+    await elegir('Proveedor de la llegada 1','HIDRO SUR');await escribir('Cantidad de la llegada 1','2');await escribir('Costo por pieza de la llegada 1','510');
+    await clic('Siguiente: precio de venta →');await escribir('Margen %','25');await clic('Siguiente: las compras →');
+    await elegir('Documento','Nota de venta');await escribir('N° del documento','3321');await clic('Al contado');await elegir('Pagado con','Transferencia');
+    await clic('Registrar producto y 1 compra');await clic('Cerrar');
+    ver(stk('Bomba periférica 1/2 HP').stock===2,'2 bombas en el almacén',stk('Bomba periférica 1/2 HP').stock);ver(!S.drafts.length,'ya no queda en «Registros sin terminar»',S.drafts.length);
+  });
+  await caso('C3','Compra por bolsa, con descuento por pieza y flete',async()=>{
+    await nuevaCompra({prov:'RIEGO ANDINO',doc:'Nota de venta',nc:'1180',L:[['Gotero autocompensado 4 L/h','3','75',{pres:'Bolsa 100 u'}],['Aspersor de impacto 1/2"','12','68',{desc:'2'}]],G:[['Flete','Envío desde Cochabamba','50']],met:'Transferencia'});
+    await confirmar();
+    ver(stk('Gotero autocompensado 4 L/h').stock===800,'goteros: 500 + 3 bolsas × 100 = 800',stk('Gotero autocompensado 4 L/h').stock);
+    ver(stk('Aspersor de impacto 1/2"').stock===15,'aspersores: 3 + 12 = 15',stk('Aspersor de impacto 1/2"').stock);
+    const c=S.compras.find(c=>c.nc==='1180'),k=c&&cc(c);ver(k&&Math.abs(k.total-(225+12*66))<0.01,'total al proveedor 1.017,00 (sin el flete)',k?.total);ver(k&&k.G===50,'flete 50 aparte',k?.G);
+  });
+  await caso('C4','Compra a crédito en 2 cuotas, con anticipo, para la Tienda',async()=>{
+    await nuevaCompra({prov:'RIEGO ANDINO',doc:'Factura',nc:'98877',alm:'Tienda Quillacollo',L:[['Manguera de goteo 16 mm','3','210',{pres:'Rollo 100 m'}]],credito:1,cuotas:'2',anticipo:'200'});
+    await confirmar();
+    ver(stk('Manguera de goteo 16 mm',2).stock===600,'Tienda: 300 + 3 rollos = 600 m',stk('Manguera de goteo 16 mm',2).stock);
+    const c=S.compras.find(c=>c.nc==='98877');ver(c?.cuotas?.length===2&&c.cuotas[0].monto===215,'2 cuotas de 215,00',JSON.stringify(c?.cuotas?.map(x=>x.fecha+' '+x.monto)));
+    ver(cuentaDe(prov('RIEGO ANDINO').id).deuda===430,'debe 630 − 200 de anticipo = 430',cuentaDe(prov('RIEGO ANDINO').id).deuda);
+  });
+  await caso('C5','Compra a crédito de un producto con lote',async()=>{
+    await nuevaCompra({prov:'FERRETERÍA SAN MARTÍN',doc:'Nota de venta',nc:'2205',L:[['Pegamento PVC 1/4 gal','10','37,50',{lote:'P-2611',venc:'2027-11-30'}]],credito:1,cuotas:'1'});
+    await confirmar();
+    const p=prod('Pegamento PVC 1/4 gal');ver(S.lotes.filter(l=>l.pid===p.id).length===2,'dos lotes del pegamento');ver(stk(p.n).stock===16,'6 + 10 = 16',stk(p.n).stock);
+  });
+  await caso('C6','Orden de compra (pedido al proveedor)',async()=>{
+    await menu('Compras','Nueva orden de compra');await elegir('Proveedor','PLASTIRIEGO');await escribir('Entrega esperada','2026-11-20');await escribir('Observaciones','Para la obra de Tiquipaya');
+    for(const [n,q,c] of [['Tubo PVC 1/2" × 6 m','50','24'],['Codo PVC 1/2" × 90°','200','1,60']]){await escribir('Agregar producto',n);await clic(n);const i=S.of.lines.length-1;await escribir(porB('lines.'+i+'.q'),q);await escribir(porB('lines.'+i+'.costo'),c)}
+    await clic('Guardar orden');
+    const o=S.ocs[0];ver(o&&o.estado==='PENDIENTE'&&o.lines.length===2,'orden OC-0001 pendiente con 2 productos',o&&o.num+' '+o.estado);
+    ver(stk('Tubo PVC 1/2" × 6 m').stock===100,'la orden no mueve el stock');if(capa()!==document.querySelector('.app'))await clic('Cerrar');
+  });
+  await caso('C7','Pago a cuenta de una compra a crédito',async()=>{
+    await menu('Compras','Cuentas por pagar');await marcarFila('RIEGO ANDINO');await clic('Ver detalle');
+    await marcarFila('98877');await clic('Agregar');
+    await elegir('Cuota','Cuota 1');await elegir('Método de pago','Transferencia');await escribir('Comprobante de pago','Transf. BNB 55102');await escribir('Monto','150');await clic('Guardar');
+    ver(cuentaDe(prov('RIEGO ANDINO').id).deuda===280,'debe 430 − 150 = 280',cuentaDe(prov('RIEGO ANDINO').id).deuda);
+    await clic('Cerrar');await clic('← Cuentas por pagar');
+  });
+  await caso('C8','Anular una compra registrada por error',async()=>{
+    await nuevaCompra({prov:'HIDRO SUR',doc:'Nota de venta',nc:'3350',L:[['Filtro de anillas 1"','2','86']],met:'Efectivo'});await confirmar();
+    ver(stk('Filtro de anillas 1"').stock===8,'filtros: 6 + 2 = 8');
+    await menu('Compras','Compras');await marcarFila('3350');await clic('Anular');await clic('Anular pago');await escribir('¿Por qué se anula?','Se registró dos veces: la nota 3350 ya estaba en otra compra.');await clic('Anular compra');
+    const c=S.compras.find(c=>c.nc==='3350');ver(c?.estado==='ANULADA','la compra queda anulada',c?.estado);ver(stk('Filtro de anillas 1"').stock===6,'el stock vuelve a 6',stk('Filtro de anillas 1"').stock);
+    await clic('Cerrar').catch(()=>clic('×'));
+  });
+},
+/* ===================== FASE 3 · 28-nov: almacenero, orden recibida, correcciones y pagos ===================== */
+3:async()=>{
+  window.EXTRA={};
+  await caso('C9','Recibir la orden de compra (llegó incompleta)',async()=>{
+    await menu('Compras','Órdenes de compra');await marcarFila('OC-0001');await clic('Recibir: pasar a compra →');
+    await escribir(porB('lines.1.q'),'150');await clic('Factura');await escribir('N° del documento','4801');await clic('Al contado');await elegir('Pagado con','Transferencia');await confirmar();
+    const o=S.ocs[0];ver(o.estado==='RECIBIDA'&&o.cid,'la orden queda RECIBIDA y unida a su compra',o.estado);ver(stk('Codo PVC 1/2" × 90°').stock>=650,'entraron 50 tubos y 150 codos',stk('Codo PVC 1/2" × 90°').stock);
+  });
+  await caso('C10','El almacenero registra una compra más barata: la bajada de precio espera al dueño',async()=>{
+    await usuario('Almacenero');const p=prod('Aspersor de impacto 1/2"'),p0=stk(p.n).precio;
+    await nuevaCompra({prov:'HIDRO SUR',doc:'Nota de venta',nc:'3388',L:[['Aspersor de impacto 1/2"','20','55']],met:'Efectivo'});await confirmar();
+    const pr=stk(p.n).precio;ver(S.cps.some(c=>c.pid===p.id&&c.estado==='PENDIENTE'),'queda una bajada de precio esperando al dueño');ver(pr===p0,'el precio todavía no baja',pr);
+    await usuario('Dueño');await menu('Inicio');await clic('Bajadas de precio');
+    await clic('Bajar',{en:cajaDe('Aspersor de impacto')});ver(stk(p.n).precio<p0,'el dueño aprueba y el precio baja',stk(p.n).precio);
+    await clic('Mantener',{en:cajaDe('Filtro de anillas')});ver(stk('Filtro de anillas 1"').precio===111,'el filtro mantiene su precio (decisión del dueño)',stk('Filtro de anillas 1"').precio);
+    ver(!S.cps.some(c=>c.estado==='PENDIENTE'),'no quedan bajadas pendientes');
+  });
+  await caso('C11','Compra registrada tarde y a crédito',async()=>{
+    await nuevaCompra({prov:'FERRETERÍA SAN MARTÍN',fecha:'2026-11-24',doc:'Recibo',nc:'771',L:[['Filtro de anillas 1"','2','86']],credito:1,cuotas:'1'});await confirmar();
+    const c=S.compras.find(c=>c.nc==='771');ver(!!c,'compra registrada');
+    await menu('Compras','Compras');ver(/registrada 4 d[ií]as despu[eé]s/i.test(fila('771')?.innerText||''),'en la lista dice «registrada 4 días después»');
+  });
+  await caso('C12','No tengo el documento ahora (queda pendiente)',async()=>{
+    await nuevaCompra({prov:'PLASTIRIEGO',doc:'Factura',faltaDoc:1,L:[['Tubo PVC 1/2" × 6 m','20','24']],met:'Efectivo'});await confirmar();
+    const c=S.compras.at(-1);ver(c.faltaDoc||!c.nc,'la compra queda sin número de documento',JSON.stringify({nc:c.nc,faltaDoc:c.faltaDoc}));
+  });
+  await caso('C13','Nota de venta sin número, pagada por QR',async()=>{
+    await nuevaCompra({prov:'HIDRO SUR',doc:'Nota de venta',sinNum:1,L:[['Bomba periférica 1/2 HP','1','515']],met:'QR'});await confirmar();
+    const c=S.compras.at(-1);ver(c.sinNum&&c.met==='QR','sin número y pagada por QR',JSON.stringify({sinNum:c.sinNum,met:c.met}));
+  });
+  await caso('C14','Compra con descuento sobre el total y control del total del documento',async()=>{
+    await nuevaCompra({prov:'PLASTIRIEGO',doc:'Factura',nc:'4720',L:[['Tubo PVC 1/2" × 6 m','30','24']],desc:'5',dm:'%',totalDoc:'684',met:'Transferencia'});
+        await confirmar();const c=S.compras.find(c=>c.nc==='4720');ver(c&&Math.abs(c.total-684)<.01,'total 720 − 5 % = 684,00',JSON.stringify({desc:c?.desc,dm:c?.dm,dv:c?.dv,total:c?.total}));
+  });
+  await caso('C15','Pago múltiple: se reparte solo entre las compras con saldo',async()=>{
+    await menu('Compras','Cuentas por pagar');await marcarFila('FERRETERÍA SAN MARTÍN');await clic('Pago múltiple');await clic('Lo vencido');await elegir('Método de pago','Efectivo');await clic('Guardar');
+    ver(cuentaDe(prov('FERRETERÍA').id).deuda===172,'queda 547 − 375 = 172',cuentaDe(prov('FERRETERÍA').id).deuda);await clic('Cerrar');
+  });
+  await caso('C16','Corregir una compra (llegaron menos aspersores)',async()=>{
+    await menu('Compras','Compras');await clic('Todo');await marcarFila('1180');const a0=stk('Aspersor de impacto 1/2"').stock;await clic('Corregir');
+    await escribir('Motivo de la corrección','Llegaron 10 aspersores, no 12: el proveedor descontó 2 en la nota.');await escribir(porB('lines.1.q'),'10');
+    await clic('Revisar y guardar corrección');await clic('Guardar corrección');
+    ver(stk('Aspersor de impacto 1/2"').stock===a0-2,'el stock de aspersores baja en 2',stk('Aspersor de impacto 1/2"').stock);
+  });
+  await caso('C17','Proveedor repetido: el sistema avisa y se unen',async()=>{
+    await menu('Compras','Proveedores');await clic('+ Nuevo');await escribir('Razón social','PLASTI RIEGO SRL');await escribir('Celular','70711223');await clic('Guardar');
+    ver(!!buscar(CLIC,'Es este: abrirlo'),'avisa que ya existe PLASTIRIEGO S.R.L.');await clic('Es este: abrirlo');ver(S.modals.at(-1)?.d?.id===prov('PLASTIRIEGO S.R.L.').id,'abre la ficha del que ya existía');await clic('Cerrar');
+  });
+  await caso('C18','Unir dos proveedores que son el mismo',async()=>{
+    await menu('Compras','Proveedores');await clic('+ Nuevo');await escribir('Razón social','Plastiriego Quillacollo');await escribir('Celular','70711299');await clic('Guardar');
+    if(buscar(CLIC,'Es este: abrirlo')){await marcar('No, es otro proveedor distinto');await clic('Guardar')}
+    await marcarFila('PLASTIRIEGO S.R.L.');await clic('Unir con otro…');await elegir('Repetido','PLASTIRIEGO QUILLACOLLO');await clic('Unir proveedores');ver(!S.provs.some(p=>/QUILLACOLLO/.test(p.n)),'queda un solo PLASTIRIEGO');
+  });
+  await caso('C19','Asignar el proveedor de una existencia de origen desconocido',async()=>{
+    await menu('Compras','Proveedores');await clic('Proveedor desconocido');for(const [n,pv] of [['Pegamento PVC 1/4 gal','FERRETERÍA SAN MARTÍN'],['Manguera de goteo 16 mm','RIEGO ANDINO IMPORTACIONES LTDA.']]){await clic('Asignar proveedor',{en:cajaDe(n)});await elegir('¿De qué proveedor vino?',pv);await clic('Guardar')}
+    const an=prodsAnon().map(p=>p.n);ver(an.length===1&&an[0]==='Filtro de anillas 1"','solo el filtro queda sin proveedor (a propósito, para el demo)',an.join(', '));await clic('Cerrar');
+  });
+},
+/* ===================== FASE 4 · 10-dic (hoy): lo que queda ===================== */
+4:async()=>{
+  window.EXTRA={};
+  const E=window.EXTRA,dump=k=>{const v=VX();E[k]={b:v.b.slice(0,500),c:v.c.map(x=>x.slice(0,110)),t:capa().innerText.replace(/\s*\n\s*/g,' | ').slice(0,500)}};
+  const salir=async()=>{for(let n=0;n<4&&capa()!==document.querySelector('.app');n++){const b=buscar(CLIC,'Descartar cambios')||buscar(CLIC,'Cerrar')||buscar(CLIC,'×');if(!b)break;b.click();await nap()}};
+  await caso('I14','Producto nuevo que todavía no hay en el almacén (se va a pedir)',async()=>{
+    await datosProducto({n:'Válvula solenoide 1"',categ:'RIEGO POR GOTEO',linea:'Riego por goteo',marca:'Rain Bird',uni:'Pieza',min:'2',max:'10'});
+    await clic('Sin compra · ya estaba en el almacén');await clic('Siguiente: cantidad y costo →');
+    await marcar('Todavía no hay en el almacén');await escribir('Costo estimado por pieza','180');await elegir('Proveedor (opcional)','RIEGO ANDINO');
+    await clic('Siguiente: precio de venta →');await escribir('Margen %','40');await clic('✓ Registrar producto');await clic('Cerrar');
+    const a=stk('Válvula solenoide 1"');ver(a&&a.stock===0,'queda con stock 0',a?.stock);ver(a?.precio===252,'precio 180 + 40 % = 252,00',a?.precio);
+    ver(!prodsAnon().some(p=>p.n.startsWith('Válvula')),'no aparece como «Proveedor desconocido»');
+  });
+  await caso('I15','Cambiar el mínimo de un producto',async()=>{
+    await menu('Inventario','Productos');await marcarFila('Bomba periférica');await clic('✎ Ver / editar');
+    await escribir('Mínimo','4');await clic('Guardar cambios');await salir();
+    ver(stk('Bomba periférica 1/2 HP').min===4,'mínimo 4',stk('Bomba periférica 1/2 HP').min);
+    await menu('Inicio');ver(/Bajo el mínimo\s*2/.test(capa().innerText),'Inicio avisa: 2 bajo el mínimo (bomba y válvula)');
+  });
+  await caso('I16','Cambiar el precio de venta a mano',async()=>{
+    await menu('Inventario','Productos');await marcarFila('Tubo PVC 1/2');await clic('✎ Ver / editar');
+    await escribir('Precio final (Bs)','33');await clic('Guardar cambios');await salir();
+    ver(stk('Tubo PVC 1/2" × 6 m').precio===33,'precio 33,00',stk('Tubo PVC 1/2" × 6 m').precio);
+  });
+  await caso('I17','Duplicar un producto parecido (otra medida)',async()=>{
+    await menu('Inventario','Productos');await marcarFila('Codo PVC 1/2');await clic('⧉ Duplicar');
+    await escribir('Nombre','Codo PVC 3/4" × 90°');await clic('Sin compra · ya estaba en el almacén');await clic('Siguiente: cantidad y costo →');
+    await marcar('Todavía no hay en el almacén');await escribir('Costo estimado por pieza','2,40');await elegir('Proveedor (opcional)','PLASTIRIEGO');
+    await clic('Siguiente: precio de venta →');await escribir('Margen %','60');await clic('✓ Registrar producto');await clic('Cerrar');
+    const p=prod('Codo PVC 3/4" × 90°');ver(p&&p.cat===prod('Codo PVC 1/2" × 90°').cat,'copia la línea y la marca del codo de 1/2"');ver(stk(p.n).stock===0,'sin existencia todavía');
+  });
+  await caso('I18','Desactivar un producto que ya no se ofrece',async()=>{
+    await menu('Inventario','Productos');await marcarFila('Instalación de riego');await clic('Desactivar');
+    if(capa()!==document.querySelector('.app')){dump('desact');await clic('Desactivar',{en:capa()}).catch(()=>{})}
+    ver(prod('Instalación de riego por goteo (por m²)').activo===false,'queda inactivo',prod('Instalación de riego por goteo (por m²)').activo);await salir();
+  });
+  await caso('I19','Agregar cantidad desde el producto (llegaron más filtros)',async()=>{
+    const s0=stk('Filtro de anillas 1"').stock;
+    await menu('Inventario','Productos');await marcarFila('Filtro de anillas');await clic('+ Agregar cantidad');
+    await elegir('Proveedor de la llegada 1','HIDRO SUR');await escribir('Cantidad de la llegada 1','4');await clic('Continuar: las compras →');
+    await elegir(porB('lg.lleg.0.tc'),'Nota de venta');await escribir('N° del documento','3402');await clic('Registrar 1 compra');await salir();
+    ver(stk('Filtro de anillas 1"').stock===s0+4,'filtros + 4',stk('Filtro de anillas 1"').stock);
+  });
+  await caso('I20','Stock bajo el mínimo y movimientos de un producto',async()=>{
+    await menu('Inventario','Stock');await elegir('Estado','Bajo el mínimo');ver(!!fila('Bomba periférica')&&!!fila('Válvula solenoide'),'lista la bomba y la válvula');
+    await menu('Inventario','Movimientos');await escribir('Buscar producto','Aspersor');ver(!!fila('Corrección'),'se ve la corrección de la compra');
+  });
+  await caso('C20','Pedido sugerido → orden de compra → WhatsApp',async()=>{
+    await menu('Compras','Órdenes de compra');await clic('Pedido sugerido');await elegir('Proveedor','HIDRO SUR');await clic('Armar orden de compra');
+    await clic('Guardar orden');const o=S.ocs.at(-1);ver(o&&o.estado==='PENDIENTE'&&o.lines.some(l=>l.pid===prod('Bomba periférica 1/2 HP').id),'orden pendiente con la bomba',o?.num);
+    await salir();await menu('Compras','Órdenes de compra');await marcarFila(o.num);await clic('Enviar por WhatsApp');await nap(50);ver(LOG.some(l=>/Se abrió WhatsApp/.test(l.x||'')),'abre WhatsApp con el pedido');await salir();
+  });
+  await caso('C21','Orden de compra de un producto nuevo (sin existencia)',async()=>{
+    await menu('Compras','Nueva orden de compra');await elegir('Proveedor','RIEGO ANDINO');await escribir('Entrega esperada','2026-12-17');
+    await escribir('Agregar producto','Válvula solenoide');await clic('Válvula solenoide 1"');await escribir(porB('lines.0.q'),'4');await escribir(porB('lines.0.costo'),'180');
+    await clic('Guardar orden');ver(S.ocs.at(-1).lines[0]?.pid===prod('Válvula solenoide 1"').id,'orden con 4 válvulas');await salir();
+  });
+  await caso('C22','Copiar los productos de la última compra, con foto del documento',async()=>{
+    await menu('Compras','Nueva compra');await elegir('Proveedor','PLASTIRIEGO');await clic('Copiar sus productos');
+    await escribir(porB('lines.0.q'),'40');await clic('Factura');await escribir('N° del documento','4950');await subirFoto('Foto del documento');
+    await clic('Al contado');await elegir('Pagado con','Transferencia');await confirmar();
+    const c=S.compras.find(c=>c.nc==='4950');ver(!!c,'compra registrada');ver(!!(c?.foto||c?.img||c?.fotos?.length),'con su foto',c&&Object.keys(c).filter(k=>/fot|img/i.test(k)).join());
+  });
+  await caso('C23','Compra sin documento (al contado)',async()=>{
+    await nuevaCompra({prov:'HIDRO SUR',doc:'Sin documento',L:[['Codo PVC 1/2" × 90°','50','1,50']],met:'Efectivo'});await confirmar();
+    ver(S.compras.at(-1).tc==='SIN'||S.compras.at(-1).tc==='OTRO','queda como «Sin documento»',S.compras.at(-1).tc);
+  });
+  await caso('C24','Compra en preparación (se termina después)',async()=>{
+    await nuevaCompra({prov:'RIEGO ANDINO',doc:'Factura',L:[['Gotero autocompensado 4 L/h','5','75',{pres:'Bolsa 100 u'}]],met:'Efectivo'});
+    await clic('Guardar en preparación');ver(S.compras.some(c=>c.estado==='BORRADOR'),'queda en preparación');
+    await menu('Inicio');ver(/Compras a medias\s*1/.test(capa().innerText),'Inicio la muestra en «Compras a medias»');
+  });
+  await caso('C25','Completar el número de documento que faltaba',async()=>{
+    await menu('Inicio');await clic('compras sin número');await clic('Completar');
+    await escribir('N° del documento','4799');await clic('Guardar');ver(!S.compras.some(c=>c.estado==='VIGENTE'&&c.faltaDoc&&!c.nc),'ya no falta ningún número');await salir();
+  });
+  await caso('C26','Agregar la foto a una compra que no tenía',async()=>{
+    await menu('Compras','Compras');await clic('Todo');await marcarFila('4610');await clic('Ver');await subirFoto('Tomar foto del documento');
+    const c=S.compras.find(c=>c.nc==='4610');ver(!!(c.foto||c.img||c.fotos?.length),'la compra ya tiene foto');
+  });
+  await caso('C27','Pago registrado por error y anulado',async()=>{
+    await menu('Compras','Cuentas por pagar');await marcarFila('FERRETERÍA SAN MARTÍN');await clic('Ver detalle');
+    await marcarFila('C-0010');await clic('Agregar');await escribir('Monto','50');await clic('Guardar');await clic('Cerrar');
+    const pg=S.pagos.at(-1);ver(cuentaDe(prov('FERRETERÍA').id).deuda===122,'debe 172 − 50 = 122');
+    await marcarFila(pg.num);await clic('Anular');await escribir('¿Por qué se anula?','Se registró en el proveedor equivocado.');await clic('Anular recibo');ver(cuentaDe(prov('FERRETERÍA').id).deuda===172,'vuelve a deber 172',cuentaDe(prov('FERRETERÍA').id).deuda);await salir();
+  });
+  await caso('C28','Estado de cuenta e informe general',async()=>{
+    await menu('Compras','Cuentas por pagar');await marcarFila('RIEGO ANDINO');await clic('Estado de cuenta');ver(/ESTADO DE CUENTA/i.test(capa().innerText),'estado de cuenta de RIEGO ANDINO');await salir();
+    await clic('Informe general');ver(/INFORME GENERAL/i.test(capa().innerText),'informe general');await salir();
+  });
+}
+};
