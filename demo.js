@@ -5,7 +5,8 @@
      (pruebas/casos.js), no en código.
    - Las fechas se corren para que el «hoy» del demo sea siempre el día en que se abre: una compra que vencía en 5 días
      sigue venciendo en 5 días. Con DEMO_DATOS.fijo (lo usan las pruebas entre una fase y otra) no se corren.
-   «Reiniciar datos» vuelve a DEMO_DATOS. Lo que se carga a mano vive solo en la pestaña; más adelante se guardará en Google Sheets. */
+   «Reiniciar datos» vuelve a DEMO_DATOS. Sin Google Sheets lo que se carga vive solo en la pestaña; con Sheets (config.js) se guarda allá (nube.js).
+   Cada registro de ejemplo lleva «demo: true» para distinguirlo de los datos reales. */
 const DEMO_CLAVES=['seq','provs','prods','pa','lotes','movs','cps','compras','pagos','ocs','drafts','cats','categs','marcas'];
 function demoVaciar(){
   Object.assign(S,{drafts:[],ocs:[],cats:[],categs:[],marcas:[],prods:[],pa:{},lotes:[],movs:[],cps:[],compras:[],pagos:[],
@@ -26,4 +27,6 @@ function demoCorrer(o,dias){
   const D=typeof DEMO_DATOS==='object'&&DEMO_DATOS;if(!D)return;
   const dias=D.fijo?0:diasEntre(D.hoy,HOY),d=demoCorrer(clone(D.datos),dias);
   DEMO_CLAVES.forEach(k=>{if(k in d)S[k]=d[k]});
+  /* marca: todo lo que viene de los datos de ejemplo es DEMO; lo que se registre después no lleva la marca (es REAL) */
+  DEMO_CLAVES.filter(k=>k!=='seq').forEach(k=>{const v=S[k];(Array.isArray(v)?v:Object.values(v||{})).forEach(r=>{if(r&&typeof r==='object')r.demo=true})});
 }}

@@ -92,3 +92,17 @@ Esta es la copia de la opción C que van a probar el dueño y los trabajadores. 
 - **Movimientos de un producto:** una compra corregida vuelve a entrar con la fecha de su documento, pero se lista en el orden en que se registró. El saldo cuadra, aunque las fechas se ven desordenadas.
 - **Vencimiento de un lote:** no hay dónde corregirlo si el lote entró como existencia, sin compra. Si entró con una compra, se corrige con «Corregir compra».
 - **Pedido sugerido por proveedor:** solo muestra lo que ya se le compró a ese proveedor. Un producto nuevo, sin compras, se agrega a mano en la orden (caso C21).
+
+## Google Sheets, marca DEMO y página escondida (10-dic)
+
+- **Google Sheets como base de datos provisional:** `config.js` (dirección), `nube.js` (lo que hace el demo) y `sheets/Codigo.gs` (lo que corre en Google). Cómo instalarlo y sus límites: `sheets/INSTRUCCIONES.md`. Con la dirección vacía, el demo funciona igual que antes.
+- **Marca DEMO:** todo lo que viene de `datos-demo.js` lleva `demo: true` (lo pone `demo.js` al cargarlo). En la hoja va en la columna «origen» (DEMO o REAL) y en las listas de productos, compras, proveedores, órdenes y cuentas por pagar sale la etiqueta «demo» (`extras-demo.js`, `demo.css`).
+- **«Mejoras reportadas»** salió del menú (`c/menu.js`); se abre con el enlace del demo + `#/panel-mejoras-4821` (`CONFIG.RUTA_MEJORAS`).
+- **Prueba con dos equipos** (`node pruebas/nube-prueba.js`, hoja falsa en memoria con el mismo `Codigo.gs`): 31 comprobaciones, todas bien.
+  - A abre por primera vez y sube los datos de ejemplo; desaparece «Reiniciar datos»; las listas muestran «demo».
+  - A registra una compra (queda REAL, sin etiqueta) y reporta una mejora.
+  - B abre en otro perfil, ve la compra y el reporte de A y registra otra compra; los ids no chocan y no se repite el número.
+  - A vuelve, ve la compra de B; el stock y el costo promedio de los 14 productos por almacén salen igual de los movimientos.
+  - Llega un movimiento de un tercer equipo: el stock y el promedio se recalculan, y al quitarlo vuelven.
+  - La ruta escondida abre la página con el reporte, y al ir a otra pantalla se cierra.
+- Las fases 1–4 siguen dando 85 bien sin Sheets.

@@ -1,0 +1,7 @@
+/* Demo · demo.css — etiqueta «demo», estado de Google Sheets y aviso de conexión */
+.dmc{display:inline-block;font-size:10px;font-weight:700;line-height:1.5;letter-spacing:.04em;text-transform:uppercase;color:#6b5200;background:#fff3c4;border:1px solid #e8cf73;border-radius:4px;padding:0 4px;vertical-align:1px;white-space:nowrap}
+.nb-st{display:inline-block;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--line,#d9dee5);background:#fff;color:#2f6b1f;white-space:nowrap}
+.nb-st.nb-subiendo{color:#5b6573}
+.nb-st.nb-error,.nb-st.nb-sin{color:#a3261b;border-color:#e9b4ae;background:#fdf1f0}
+#nb-velo{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgba(246,247,249,.82)}
+#nb-velo>div{background:#fff;border:1px solid #d9dee5;border-radius:10px;padding:18px 24px;font-weight:600;box-shadow:0 8px 30px rgba(20,30,50,.12);max-width:90vw;text-align:center}

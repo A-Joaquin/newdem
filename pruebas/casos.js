@@ -52,6 +52,9 @@ async function nuevaCompra(o){
 async function confirmar(){await clic('Revisar y confirmar');await clic('Confirmar compra')}
 /* el elemento más chico (fila, li, tarjeta) que contiene el texto y un botón */
 const cajaDe=t=>{const q=T(t);return[...capa().querySelectorAll('li,tr,.row,.card,div')].filter(vis).filter(e=>T(e.innerText).includes(q)&&e.querySelector('button')).sort((a,b)=>a.innerText.length-b.innerText.length)[0]||null};
+/* nube: esperar la conexión y que se suba lo pendiente */
+async function esperarNube(){for(let i=0;i<600&&!(NUBE.listo&&NUBE.estado&&NUBE.estado!=='subiendo'&&!NUBE.sub);i++)await nap(100)}
+async function esperarSubida(){await nap(1500);for(let i=0;i<300&&(NUBE.sub||nbDiff().length);i++){if(!NUBE.sub)await nbSubir();await nap(100)}}
 const FASES={
 /* ===================== FASE 1 · 20-oct: el dueño arranca el sistema ===================== */
 1:async()=>{
@@ -360,6 +363,76 @@ const FASES={
   await caso('C28','Estado de cuenta e informe general',async()=>{
     await menu('Compras','Cuentas por pagar');await marcarFila('RIEGO ANDINO');await clic('Estado de cuenta');ver(/ESTADO DE CUENTA/i.test(capa().innerText),'estado de cuenta de RIEGO ANDINO');await salir();
     await clic('Informe general');ver(/INFORME GENERAL/i.test(capa().innerText),'informe general');await salir();
+  });
+},
+/* ===================== NUBE · dos equipos con Google Sheets (falso: pruebas/nube-prueba.js) ===================== */
+nubeA:async()=>{
+  await caso('N1','Equipo A abre por primera vez: sube los datos de ejemplo',async()=>{
+    await esperarNube();
+    ver(NUBE.listo&&NUBE.estado==='ok','conectado y los datos de ejemplo subidos',NUBE.err);
+    ver(NUBE.dev===1,'es el equipo 1',NUBE.dev);
+    ver(/Guardado en Sheets/.test(document.querySelector('.cfoot')?.innerText||''),'abajo del menú dice «Guardado en Sheets»');
+    ver(!document.querySelector('#reset'),'ya no está «Reiniciar datos» (borraría lo real)');
+    ver(!/Mejoras/.test(document.querySelector('#nav,nav')?.innerText||''),'«Mejoras reportadas» no está en el menú');
+  });
+  await caso('N2','Los datos de ejemplo dicen «demo» en las listas',async()=>{
+    await menu('Inventario','Productos');ver(document.querySelectorAll('#view .dmc').length>0,'productos con la etiqueta demo',document.querySelectorAll('#view .dmc').length);
+    await menu('Compras','Compras');await clic('Todo');ver(document.querySelectorAll('#view .dmc').length>0,'compras con la etiqueta demo',document.querySelectorAll('#view .dmc').length);
+    await menu('Compras','Proveedores');ver(document.querySelectorAll('#view .dmc').length>0,'proveedores con la etiqueta demo',document.querySelectorAll('#view .dmc').length);
+  });
+  await caso('N3','Equipo A registra una compra real',async()=>{
+    await nuevaCompra({prov:'PLASTIRIEGO',doc:'Factura',nc:'7001',L:[['Tubo PVC 1/2" × 6 m','10','25']],met:'Efectivo'});await confirmar();
+    const c=S.compras.find(c=>c.nc==='7001');ver(!!c&&!c.demo,'la compra nueva no lleva la marca demo (es REAL)');
+    ver(c&&c.id%1000===1,'su id termina en el número del equipo',c?.id);
+    await esperarSubida();ver(nbDiff().length===0&&NUBE.estado==='ok','quedó guardada en Sheets',NUBE.err);
+    await menu('Compras','Compras');await clic('Todo');const tr=document.querySelector('#view tr[data-id="'+c.id+'"],#view tr[data-cid="'+c.id+'"]');
+    ver(tr&&!tr.querySelector('.dmc'),'en la lista no dice demo');
+  });
+  await caso('N4','Equipo A reporta una mejora',async()=>{
+    await clic('Reportar mejora');await escribir('Cuéntalo con tus palabras','Prueba: quiero ver qué guardó el otro equipo.');await clic('Guardar reporte');
+    await esperarSubida();ver(S.mej.some(m=>/otro equipo/.test(m.txt))&&nbDiff().length===0,'reporte guardado en Sheets');
+  });
+},
+nubeB:async()=>{
+  await caso('N5','Equipo B abre: trae todo de Sheets',async()=>{
+    await esperarNube();ver(NUBE.listo&&NUBE.estado==='ok','conectado',NUBE.err);
+    ver(NUBE.dev===2,'es el equipo 2',NUBE.dev);
+    ver(S.compras.some(c=>c.nc==='7001'&&!c.demo),'ve la compra real de A');
+    ver(S.prods.length>10&&S.prods.every(p=>p.demo),'los productos de ejemplo siguen marcados demo',S.prods.length);
+    ver(S.mej.some(m=>/otro equipo/.test(m.txt)),'ve el reporte de mejora de A');
+    window.EXTRA={tuboB:stk('Tubo PVC 1/2" × 6 m').stock};
+  });
+  await caso('N6','Equipo B registra otra compra',async()=>{
+    await nuevaCompra({prov:'RIEGO ANDINO',doc:'Nota de venta',nc:'7002',L:[['Aspersor de impacto 1/2"','5','70']],met:'Efectivo'});await confirmar();
+    const c=S.compras.find(c=>c.nc==='7002');ver(c&&c.id%1000===2,'su id termina en 2 (no choca con los de A)',c?.id);
+    const N=S.compras.map(c=>c.num);ver(new Set(N).size===N.length,'ningún número de compra repetido',c?.num);
+    await esperarSubida();ver(nbDiff().length===0&&NUBE.estado==='ok','quedó guardada en Sheets',NUBE.err);
+  });
+},
+nubeC:async()=>{
+  await caso('N7','Equipo A vuelve a abrir: ve lo de B',async()=>{
+    await esperarNube();ver(NUBE.dev===1,'sigue siendo el equipo 1',NUBE.dev);
+    ver(S.compras.some(c=>c.nc==='7002'),'ve la compra de B');
+    const mal=[];Object.entries(S.pa).forEach(([k,pa])=>{const [pid,alm]=k.split('-').map(Number);let st=0,pr=0;
+      S.movs.filter(m=>m.pid===pid&&m.alm===alm).sort((a,b)=>(a._t||0)-(b._t||0)).forEach(m=>{if(m.q>0){const t=st+m.q;pr=st>0?(st*pr+m.q*m.costo)/t:m.costo;st=t}else{const t=r4(st+m.q);if(t>0)pr=Math.max(0,(st*pr+m.q*m.costo)/t);st=t}});
+      if(Math.abs(st-pa.stock)>1e-6||Math.abs(pr-pa.prom)>1e-4)mal.push(k+': '+pa.stock+'/'+st+' '+pa.prom+'/'+pr)});
+    ver(!mal.length,'el stock y el costo promedio salen igual de los movimientos ('+Object.keys(S.pa).length+' productos por almacén)',mal.slice(0,5).join(' · '));
+  });
+  await caso('N8','Llega un movimiento de otro equipo mientras A trabaja',async()=>{
+    const p=prod('Codo PVC 1/2" × 90°'),st=PA(p.id,1).stock,pr=PA(p.id,1).prom;
+    const mv={id:99099,fecha:HOY,pid:p.id,alm:1,tipo:'COMPRA',doc:'PRUEBA',q:10,costo:2,saldo:st+10,prom:0,_t:Date.now()*1000+5e9};
+    await nbPost({accion:'guardar',dispositivo:99,por:'Prueba',cambios:[{col:'movs',clave:'99099',origen:'REAL',resumen:'prueba',datos:JSON.stringify(mv)}]});
+    await nbBajar();ver(PA(p.id,1).stock===r4(st+10),'el stock sube 10',st+' → '+PA(p.id,1).stock);
+    ver(Math.abs(PA(p.id,1).prom-(st*pr+20)/(st+10))<1e-6,'el costo promedio se recalcula',PA(p.id,1).prom);
+    await nbPost({accion:'guardar',dispositivo:99,por:'Prueba',cambios:[{col:'movs',clave:'99099',borrado:true}]});
+    await nbBajar();ver(PA(p.id,1).stock===st&&Math.abs(PA(p.id,1).prom-pr)<1e-6,'al quitarlo vuelve como estaba',PA(p.id,1).stock);
+  });
+  await caso('N9','Ruta escondida de «Mejoras reportadas»',async()=>{
+    location.hash=CONFIG.RUTA_MEJORAS;await nap(300);
+    ver(S.view==='mejoras','con el enlace se abre',S.view);
+    ver(/otro equipo/.test(document.querySelector('#view').innerText),'muestra el reporte del equipo A');
+    ver(/Google Sheets/.test(document.querySelector('#view').innerText),'dice que se guardan en Google Sheets');
+    await menu('Compras','Compras');ver(S.view!=='mejoras'&&location.hash!==CONFIG.RUTA_MEJORAS,'al ir a otra pantalla se cierra y el enlace se limpia',location.hash);
   });
 }
 };

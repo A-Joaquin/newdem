@@ -12,8 +12,8 @@ const cIco=k=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentCo
 /* [clave, texto, submenú]; en el submenú: [vista, texto, nuevo?] y '-' para separar, como en SIESAM */
 const CNAV=[['inicio','Inicio'],
   ['inv','Inventario',[['productos','Productos'],['prod','Nuevo producto',1],['categs','Categorías'],['inventario:lm','Líneas y marcas'],'-',['inventario:stock','Stock'],['inventario:movs','Movimientos'],['inventario:lotes','Lotes']]],
-  ['com','Compras',[['compras','Compras'],['compra','Nueva compra',1],['ocs','Órdenes de compra'],['oc','Nueva orden de compra',1],['cxp','Cuentas por pagar'],['provs','Proveedores']]],
-  ['mejoras','Mejoras<span class="lg"> reportadas</span>']];
+  ['com','Compras',[['compras','Compras'],['compra','Nueva compra',1],['ocs','Órdenes de compra'],['oc','Nueva orden de compra',1],['cxp','Cuentas por pagar'],['provs','Proveedores']]]];
+/* demo: «Mejoras reportadas» salió del menú; se abre con la ruta escondida (extras-demo.js) */
 
 navHTML=()=>{
   const bs=S.compras.filter(c=>c.estado==='BORRADOR').length,dr=S.drafts.length,mj=S.mej.filter(r=>!r.rev).length;
