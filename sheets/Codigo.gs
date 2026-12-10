@@ -5,7 +5,8 @@
      clave · origen (DEMO o REAL) · resumen (para leerlo) · actualizado · por · equipo · borrado · ms · datos (JSON)
    El JSON largo sigue en las columnas de la derecha («datos (cont.)»): una celda acepta hasta 50.000 letras.
    Nada se borra de verdad: un registro quitado queda con «borrado = SÍ», así los otros equipos se enteran.
-   Las fotos (data:image) se guardan como archivos en la carpeta de Drive «Riego gestión · fotos» y en el JSON queda su enlace. */
+   Las fotos (data:image) se guardan como archivos en la carpeta de Drive «Riego gestión · fotos» y en el JSON queda su enlace.
+   Permisos (appsscript.json): solo ESTA hoja de cálculo y solo los archivos de Drive que este código crea. */
 
 const COLS = {
   provs: 'Proveedores', prods: 'Productos', pa: 'Stock por almacén', lotes: 'Lotes', movs: 'Movimientos',
@@ -179,13 +180,15 @@ function config(ss) {
   };
 }
 
-/* ---------- fotos a Drive ---------- */
+/* ---------- fotos a Drive ----------
+   Se usa el servicio avanzado «Drive» (lo activa appsscript.json) con el permiso drive.file: el código solo puede ver y
+   tocar los archivos que él mismo crea (la carpeta «Riego gestión · fotos» y las fotos de adentro), nada más de tu Drive. */
 function carpetaFotos(cfg) {
   const id = cfg.get('carpeta_fotos');
-  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* se borró: se crea otra */ } }
-  const f = DriveApp.createFolder('Riego gestión · fotos');
-  cfg.set('carpeta_fotos', f.getId());
-  return f;
+  if (id) { try { if (!Drive.Files.get(id, { fields: 'id,trashed' }).trashed) return id; } catch (e) { /* se borró: se crea otra */ } }
+  const f = Drive.Files.create({ name: 'Riego gestión · fotos', mimeType: 'application/vnd.google-apps.folder' });
+  cfg.set('carpeta_fotos', f.id);
+  return f.id;
 }
 function guardarFotos(r, cfg, nombre) {
   let carpeta = null, n = 0;
@@ -197,9 +200,10 @@ function guardarFotos(r, cfg, nombre) {
         if (!m) return;
         carpeta = carpeta || carpetaFotos(cfg);
         const ext = m[1].split('/')[1].replace('jpeg', 'jpg').replace('svg+xml', 'svg');
-        const file = carpeta.createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], nombre + ' ' + (++n) + '.' + ext));
-        file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-        o[k] = 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w1600';
+        const nom = nombre + ' ' + (++n) + '.' + ext;
+        const file = Drive.Files.create({ name: nom, parents: [carpeta] }, Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], nom));
+        Drive.Permissions.create({ role: 'reader', type: 'anyone' }, file.id);  /* la foto se ve con su enlace (solo esa foto) */
+        o[k] = 'https://drive.google.com/thumbnail?id=' + file.id + '&sz=w1600';
       } else if (v && typeof v === 'object') ver(v);
     });
   };

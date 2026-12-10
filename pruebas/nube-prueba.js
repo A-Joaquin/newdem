@@ -18,13 +18,14 @@ function hojaFalsa(nombre){const sh={nombre,cel:[],maxCols:26,
   getLastColumn(){return Math.max(0,...sh.cel.map(f=>{let n=(f||[]).length;while(n&&(f[n-1]===''||f[n-1]==null))n--;return n}))},
   getMaxColumns(){return sh.maxCols},insertColumnsAfter(_,n){sh.maxCols+=n},setFrozenRows(){},setColumnWidth(){}};return sh}
 const HOJAS={},LIBRO={getSheetByName:n=>HOJAS[n]||null,insertSheet:n=>(HOJAS[n]=hojaFalsa(n))};
-let nArch=0;const carpeta={getId:()=>'carpeta1',createFile:b=>({getId:()=>'foto'+(++nArch),setSharing(){}})};
+let nArch=0;const ARCH={},PUB=[];
+const Drive={Files:{create:(r,b)=>{const id=(r.mimeType||'').includes('folder')?'carpeta1':'foto'+(++nArch);ARCH[id]={...r,bytes:b?b.b.length:0};return{id}},get:id=>{if(!ARCH[id])throw new Error('no existe');return{id,trashed:false}}},
+  Permissions:{create:(r,id)=>{PUB.push(id+':'+r.type+'/'+r.role)}}};
 const ctx=vm.createContext({console,Date,JSON,Math,Number,String,Object,Array,
   SpreadsheetApp:{getActive:()=>LIBRO},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
   ContentService:{createTextOutput:s=>({s,setMimeType(){return this}}),MimeType:{JSON:'json'}},
   PropertiesService:{getScriptProperties:()=>({getProperty:()=>null})},
-  DriveApp:{createFolder:()=>carpeta,getFolderById:()=>carpeta,Access:{ANYONE_WITH_LINK:1},Permission:{VIEW:1}},
-  Utilities:{base64Decode:s=>Buffer.from(s,'base64'),newBlob:(b,m,n)=>({b,m,n})}});
+  Drive,Utilities:{base64Decode:s=>Buffer.from(s,'base64'),newBlob:(b,m,n)=>({b,m,n,getName:()=>n})}});
 vm.runInContext(fs.readFileSync(path.join(AQUI,'..','sheets','Codigo.gs'),'utf8'),ctx);
 
 const srv=http.createServer((q,s)=>{const u=new URL(q.url,'http://x'),H={'Access-Control-Allow-Origin':'*','Content-Type':'application/json'};
@@ -57,6 +58,7 @@ function abrir(fase,perfil){return new Promise(ok=>{
   const comp=HOJAS['Compras'].cel.slice(1),real=comp.filter(f=>f[1]==='REAL').map(f=>f[2]);
   console.log('  Compras REAL:',real.join(' | '));
   const cfg=HOJAS['_config'].cel.slice(1).map(f=>f[0]+'='+String(f[1]).slice(0,60)).join(' · ');console.log('  _config:',cfg);
+  console.log('  Drive (solo lo que creó el código):',Object.entries(ARCH).map(([id,f])=>id+' «'+f.name+'»'+(f.parents?' en '+f.parents[0]:'')+(f.bytes?' '+f.bytes+' bytes':'')).join(' · '),'· con enlace:',PUB.join(' '));
   const tot=R.reduce((a,r)=>a+(r?r.fallas+r.errores.length:1),0);console.log(tot?`\n✘ ${tot} problemas`:'\n✔ todo bien');
   srv.close();
 })();
