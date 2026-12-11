@@ -61,10 +61,14 @@ function go(to){
   if(reg&&!to.force){guardarReg();toast('Tu avance quedó guardado: lo retomas desde Inicio › Registros sin terminar.')}
   if(dirty&&!to.force){S.modals.push({type:'leave',to});return}
   S.modals=[];S.guia=false;S.nm=false;S.dropOpen=null;
+  /* la compra registrada es un documento: se abre en el visor (como el estado de cuenta), encima de donde estabas;
+     si venías de la ventana de la compra (confirmar, corregir o cancelar), esa ventana se cierra primero */
+  if(to.view==='compraVer'){const v=S.view==='compra'||S.view==='compraVer'||!V[S.view]?baseV():S.view;
+    if(v!==S.view){if(!WINV[v])S.base=null;S.view=v;window.scrollTo(0,0)}
+    S.cid=+to.cid;S.modals=[{type:'pdf',k:'cv',cid:+to.cid,fmt:'INT'}];return}
   if(to.view==='prod'){S.pf=to.did?S.drafts.find(d=>d._did===to.did):loadPf(to.pid,to.preset);S.pid=to.pid||null;S.ptab='info'}
   else if(to.view==='compra'){const b=to.cid&&S.compras.find(x=>x.id==to.cid);S.cf=b?{...clone(b),dirty:false,q:''}:nuevaCf(to.preset||{});if(!b)S.focus='#cf-prov'}
   else if(to.view==='lleg'){const p=P(to.pid),pa=PA(p.id);S.lg={pid:p.id,lleg:[newLleg({costo:pa?.ult?inp(pa.ult):'',mg:inp(r2(pa?.margen??p.margen))})],pm:'REC',pv:'',epv:'',mEx:pa&&pa.precio>0&&pa.prom>0?inp(r2((pa.precio/pa.prom-1)*100)):'',dirty:false,tried:false};S.focus='[data-b="lg.lleg.0.prov"]'}
-  else if(to.view==='compraVer')S.cid=+to.cid;
   else if(to.view==='oc'){const o=to.cid&&S.ocs.find(x=>x.id==to.cid);S.of=o?{...clone(o),q:'',dirty:false,err:''}:{id:null,num:'',estado:'',prov:'',fecha:HOY,entrega:addD(HOY,7),obs:'',lines:[],q:'',dirty:false,err:''};if(!o)S.focus='#of-prov'}
   if(WINV[to.view]){if(!WINV[S.view])S.base=S.view}else S.base=null;
   S.view=to.view;window.scrollTo(0,0);

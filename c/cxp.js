@@ -158,7 +158,7 @@ A.recOpen=t=>{const n=t.dataset.n;if(n)S.modals.push({type:'pdf',k:'rec',n})};
 A.ectaOpen=t=>{const pid=+t.dataset.id;if(pid)S.modals.push({type:'pdf',k:'ecta',pid,fil:'CON',det:false})};
 A.infgOpen=()=>{S.modals.push({type:'pdf',k:'infg',det:false})};
 A.cmpPdf=t=>{const cid=+t.dataset.id;if(cid)S.modals.push({type:'pdf',k:'cmp',cid})};
-const docDe=m=>({rec:docRec,ecta:docEcta,infg:docInfg,cmp:docCmp})[m.k](m);
+const docDe=m=>({rec:docRec,ecta:docEcta,infg:docInfg,cmp:docCmp,cv:docCv})[m.k](m);
 const ZS=[.5,.6,.75,.9,1,1.1,1.25,1.5];
 const zDe=m=>m.z||(innerWidth<900?Math.max(.38,Math.floor((innerWidth-40)/880*100)/100):1);
 const IC={wa:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 21 3l-7 18-3-7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
@@ -167,7 +167,7 @@ const IC={wa:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 21 3l-7
 M.pdf=m=>{const i=S.modals.indexOf(m),D=docDe(m),cel=m.cel!=null?m.cel:(D.cel||''),ok=celD(cel).length>=7,z=zDe(m);
   const bar=`<div class="pv-bar no-print"><span class="pv-z"><button class="pv-ib" data-a="docZoom" data-v="-1" aria-label="Alejar"${z<=ZS[0]?' disabled':''}>−</button><span>${Math.round(z*100)} %</span><button class="pv-ib" data-a="docZoom" data-v="1" aria-label="Acercar"${z>=ZS[ZS.length-1]?' disabled':''}>+</button></span>${D.opts||''}<span class="grow"></span>
   ${D.wa?`<span class="pv-wa"><span>591</span><input inputmode="tel" data-b="modals.${i}.cel" value="${esc(cel)}" placeholder="WhatsApp: 7xxxxxxx" aria-label="Número de WhatsApp"></span><button class="pv-ib" data-a="docWa" title="Enviar por WhatsApp" aria-label="Enviar por WhatsApp"${ok?'':' disabled'}>${IC.wa}</button>`:''}<button class="pv-ib" data-a="docPrint" title="Imprimir" aria-label="Imprimir">${IC.pr}</button><button class="pv-ib" data-a="docPdf" title="Descargar PDF" aria-label="Descargar PDF">${IC.dl}</button></div>`;
-  return{title:D.title,cls:'lg cq-pvdlg',body:`${bar}<div class="pv-area"><div class="pv-page" style="zoom:${z}">${D.html}</div></div>`,foot:'<button class="btn" data-a="docPdf">Descargar PDF</button><button class="btn" data-a="close">Cerrar</button>'}};
+  return{title:D.title,cls:'lg cq-pvdlg',body:`${bar}${D.pre||''}<div class="pv-area"><div class="pv-page" style="zoom:${z}">${D.html}</div></div>`,foot:'<button class="btn" data-a="docPdf">Descargar PDF</button><button class="btn" data-a="close">Cerrar</button>'}};
 A.docZoom=t=>{const m=S.modals[S.modals.length-1],z=zDe(m);m.z=+t.dataset.v>0?ZS.find(x=>x>z+.001)||ZS[ZS.length-1]:[...ZS].reverse().find(x=>x<z-.001)||ZS[0]};
 A.docWa=()=>{const m=S.modals[S.modals.length-1],D=docDe(m),cel=celD(m.cel!=null?m.cel:D.cel);if(cel.length<7)return;
   window.open('https://wa.me/591'+cel+'?text='+encodeURIComponent(D.txt),'_blank','noopener');toast('Se abrió WhatsApp con el mensaje: revísalo y envíalo.')};
@@ -258,5 +258,10 @@ function docCmp(m){const c=S.compras.find(x=>x.id===m.cid);if(!c)return{title:'C
   ${gx?`<p class="pd-nota"><b>Gastos externos</b> (van al costo de los productos, no al total): ${c.gastos.map(g=>esc(g.d||TG[g.tipo])+' '+fm(g.monto)).join(' · ')}</p>`:''}
   ${an?`<p class="pd-an"><b>ANULADA</b>${c.anEn?' el '+fd(c.anEn):''}${c.anPor?' por '+esc(c.anPor):''}${c.motivo?'. Motivo: '+esc(c.motivo):''}</p>`:''}</article>`;
   return{title:`Compra ${c.num} · ${pv?.n||''}`,html}}
-/* el botón «Ver PDF» en la compra registrada */
-{const f0=V.compraVer;V.compraVer=()=>f0().replace('<div class="acts no-print">',`<div class="acts no-print"><button class="btn" data-a="cmpPdf" data-id="${S.cid}">Ver PDF</button>`)}
+/* la compra registrada se ve en el visor (go() la abre así): «Comprobante» = la hoja de siempre, con cuotas, pagos e historial;
+   «Formato SIESAM» = docCmp. Arriba de la hoja quedan las acciones (pagar, corregir, anular, foto…), que no se imprimen. */
+function docCv(m){const c=S.compras.find(x=>x.id===m.cid);if(!c)return{title:'Compra',html:'<p class="empty">No se encontró la compra.</p>'};
+  S.cid=c.id;const h=V.compraVer(),k=h.indexOf('<article class="paper"'),sie=m.fmt==='SIESAM';
+  return{title:`Compra ${c.num} · ${PV(c.prov)?.n||''}`,pre:`<div class="cv-pre no-print">${h.slice(0,k)}</div>`,html:sie?docCmp(m).html:h.slice(k),
+    opts:seg('cvFmt','',[['INT','Comprobante'],['SIESAM','Formato SIESAM']],sie?'SIESAM':'INT')}}
+A.cvFmt=t=>{const m=S.modals.findLast(x=>x.type==='pdf'&&x.k==='cv');if(m)m.fmt=t.dataset.v};
