@@ -3,7 +3,7 @@
    Cómo funciona:
    - Al abrir: trae todo de Sheets. Si la hoja está vacía (primera vez), sube los datos de ejemplo marcados DEMO.
    - Después de cada acción compara cada registro con lo último guardado y sube solo lo que cambió (o se quitó).
-   - Cada 10 s (y al volver a la pestaña) trae lo que guardaron los otros equipos (si nada cambió, Sheets responde rápido).
+   - Cada 5 s (y al volver a la pestaña) trae lo que guardaron los otros equipos (si nada cambió, Sheets responde rápido).
    - Origen: lo que vino de los datos de ejemplo tiene «demo: true» y se guarda como DEMO; todo lo nuevo es REAL.
    - Ids: cada equipo recibe un número (1…999) y sus ids terminan en ese número (1007, 2007…), así dos equipos
      que registran a la vez nunca usan el mismo id. Los números de documento (C-0001, R-0001…) se juntan con los de
@@ -11,7 +11,7 @@
    - Stock: si llegan movimientos de otro equipo, el stock y el costo promedio se vuelven a sacar de los movimientos. */
 const NB_COLS=['provs','prods','pa','lotes','movs','cps','compras','pagos','ocs','drafts','cats','categs','marcas','mej'];
 const NB_SH=['id','mov'];                       /* contadores repartidos por equipo */
-const NUBE={on:typeof CONFIG==='object'&&!!CONFIG.SHEETS_URL,listo:false,ult:{},desde:0,dev:0,estado:'',hora:'',err:'',sub:false,t:null,porRender:false};
+const NUBE={on:typeof CONFIG==='object'&&!!CONFIG.SHEETS_URL,listo:false,baj:false,ult:{},desde:0,dev:0,estado:'',hora:'',err:'',sub:false,t:null,porRender:false};
 const nbClave=(col,r,k)=>col==='pa'?k:col==='lotes'?[r.pid,r.alm,r.num,r.doc].join('|'):col==='drafts'?String(r._did):String(r.id);
 const nbLista=col=>col==='pa'?Object.entries(S.pa||{}):(S[col]||[]).map(r=>[nbClave(col,r),r]);
 const nbReg=(col,k)=>col==='pa'?S.pa[k]:(S[col]||[]).find(r=>nbClave(col,r)===k);
@@ -81,15 +81,17 @@ function nbRecalc(toc){toc.forEach(k=>{const [pid,alm]=k.split('|').map(Number),
     if(m.q>0){const t=st+m.q;pr=st>0?(st*pr+m.q*m.costo)/t:m.costo;st=t}else{const t=r4(st+m.q);if(t>0)pr=Math.max(0,(st*pr+m.q*m.costo)/t);st=t}});
   pa.stock=r4(st);pa.prom=pr})}
 async function nbBajar(){
-  if(!NUBE.listo||NUBE.sub)return;
+  if(!NUBE.listo||NUBE.sub)return;NUBE.baj=true;
   try{const r=await nbGet({accion:'cambios',desde:NUBE.desde});NUBE.desde=r.ahora;nbSeqJuntar(r.seq);
     const F=(r.filas||[]).filter(f=>+f.equipo!==NUBE.dev),toc=new Set();
     if(F.length){F.forEach(f=>nbAplicar(f,toc));nbRecalc(toc);NUBE.porRender=true}
     NUBE.err='';nbEstado('ok');
   }catch(e){NUBE.err=e.message||String(e);nbEstado('error')}
+  finally{NUBE.baj=false}
 }
 function nbPintar(){if(!NUBE.porRender)return;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest('#view,#win,#mods'))return;NUBE.porRender=false;render()}
-async function nbCiclo(){if(await nbSubir())await nbBajar();nbPintar()}
+/* cada 5 s: si la revisión anterior todavía no volvió (con cambios tarda unos 5 s), esta no pide otra encima */
+async function nbCiclo(){if(await nbSubir()&&!NUBE.baj)await nbBajar();nbPintar()}
 
 /* ---------- números ---------- */
 function nbSeqJuntar(sq){if(!sq)return;Object.keys(sq).forEach(k=>{if(!NB_SH.includes(k)&&+sq[k]>(+S.seq[k]||0))S.seq[k]=+sq[k]})}
@@ -124,7 +126,7 @@ async function nbIniciar(){
     NUBE.desde=r.ahora;nbSeqEquipo();NUBE.listo=true;nbVelo('');render();
     if(!r.iniciado){nbVelo('Primera vez: subiendo los datos de ejemplo (marcados DEMO) a Google Sheets…');const ok=await nbSubir(true);nbVelo('');if(!ok)throw new Error(NUBE.err)}
     nbEstado('ok');
-    setInterval(()=>{if(!document.hidden)nbCiclo()},10000);
+    setInterval(()=>{if(!document.hidden)nbCiclo()},5000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)nbCiclo()});
     addEventListener('beforeunload',e=>{if(NUBE.listo&&nbDiff().length){e.preventDefault();e.returnValue=''}});
   }catch(e){
