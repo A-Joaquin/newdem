@@ -22,7 +22,7 @@ V.oc=()=>{const o=S.of,ro=!!o.estado&&o.estado!=='PENDIENTE',q=norm(o.q),skip=o.
   const rows=o.lines.map((l,i)=>{const p=P(l.pid),pa=PA(p.id);return `<tr><td class="r mono">${i+1}</td><td><b>${esc(p.n)}</b> <span class="mono">${p.cod}</span><br><span class="hint">hay ${pa?fq(pa.stock):0} ${esc(uab(p.uni))}${pa?.min?' · mínimo '+fq(pa.min):''}</span></td><td class="r">${ro?fq(num(l.q)):`<input class="n" inputmode="decimal" data-b="of.lines.${i}.q" value="${esc(l.q)}" aria-label="Cantidad de ${esc(p.n)}">`} <span class="hint">${esc(uab(p.uni))}</span></td><td class="r">${ro?fm(num(l.costo)):`<input class="n" inputmode="decimal" data-b="of.lines.${i}.costo" value="${esc(l.costo)}" placeholder="${pa?.ult?esc(inp(pa.ult)):'0,00'}" aria-label="Costo estimado de ${esc(p.n)}">`}</td><td class="r"><b>${fm(num(l.q)*num(l.costo))}</b></td><td>${ro?'':`<button class="x" data-a="ocDel" data-i="${i}" aria-label="Quitar ${esc(p.n)}">×</button>`}</td></tr>`}).join('');
   const add=ro?'':`<div class="drop" style="max-width:520px;margin-bottom:10px"><input type="search" id="of-q" data-b="of.q" data-drop="oc" value="${esc(o.q)}" placeholder="Agregar producto: nombre o código" autocomplete="off">${q||S.dropOpen==='oc'?dropList(res,q,o.q,S.alm,'ocAdd',null):''}</div>`;
   return `<div class="ph" style="margin-top:0"><div><h1>${o.id?'Orden '+o.num:'Nueva orden de compra'} ${o.estado?`<span class="ch ${OCE[o.estado][0]}">${OCE[o.estado][1]}</span>`:''}</h1><p class="sub">Un pedido al proveedor. No mueve stock ni deuda: eso pasa cuando llega y se registra la compra.</p></div></div>
-  ${o.err?`<p class="note wait" role="alert">${esc(o.err)}</p>`:''}
+  ${o.err?`<p class="note wait" role="alert">${esc(o.err)}</p>`:''}${o.estado==='ANULADA'&&o.motivo?`<p class="note info">Anulada el ${fd(o.anEn)}${o.anPor?' por '+esc(o.anPor):''}: ${esc(o.motivo)}</p>`:''}
   <section class="sec"><h2>Datos de la orden</h2><div class="g">${F('Proveedor',`<select id="of-prov" data-b="of.prov" ${ro?'disabled':''}>${opts(S.provs.filter(p=>!p.anon).map(p=>[p.id,p.n]),o.prov,'Elige…')}</select>`,{req:1})}${F('Fecha',`<input type="date" data-b="of.fecha" value="${esc(o.fecha)}" ${ro?'disabled':''}>`)}${F('Entrega esperada',`<input type="date" data-b="of.entrega" value="${esc(o.entrega)}" ${ro?'disabled':''}>`)}${F('Observaciones',`<input data-b="of.obs" value="${esc(o.obs)}" placeholder="Ej. para la obra de…" ${ro?'disabled':''}>`,{cls:'sp2'})}</div></section>
   <section class="sec"><h2>Productos pedidos <span class="hint">${o.lines.length} ítem${o.lines.length===1?'':'s'} · el costo es estimado</span></h2>${add}
   <div class="scroll"><table class="tbl"><thead><tr><th class="r">N°</th><th>Producto</th><th class="r">Cantidad</th><th class="r">Costo c/u est.</th><th class="r">Importe</th><th><span class="vh">Quitar</span></th></tr></thead><tbody>${rows||'<tr><td colspan="6" class="empty">Busca arriba los productos que vas a pedir. Al tocar el buscador salen los recientes.</td></tr>'}</tbody><tfoot><tr><td colspan="4">Total estimado</td><td class="r">${fm(tot)}</td><td></td></tr></tfoot></table></div></section>
@@ -31,14 +31,17 @@ A.ocAdd=t=>{const o=S.of,p=P(+t.dataset.id),pa=PA(p.id);o.lines.push({pid:p.id,q
 A.ocDel=t=>{S.of.lines.splice(+t.dataset.i,1);S.of.dirty=true};
 function ocGuardar(){const o=S.of,e=ocErr(o);if(e){o.err=e;return null}
   let x=o.id&&S.ocs.find(y=>y.id===o.id);if(!x){x={id:++S.seq.id,num:'OC-'+pad(++S.seq.oc),estado:'PENDIENTE'};S.ocs.push(x)}
-  Object.assign(x,{prov:+o.prov,fecha:o.fecha,entrega:o.entrega,obs:o.obs.trim(),lines:clone(o.lines)});Object.assign(o,{id:x.id,num:x.num,estado:x.estado,dirty:false,err:''});return x}
+  Object.assign(x,{prov:+o.prov,fecha:o.fecha,entrega:o.entrega,obs:o.obs.trim(),lines:o.lines.map(l=>({pid:l.pid,q:num(l.q),costo:num(l.costo)}))});Object.assign(o,{id:x.id,num:x.num,estado:x.estado,dirty:false,err:''});return x}
 A.ocSave=()=>{const x=ocGuardar();if(!x)return;S.oc.tab='PEND';go({view:'ocs',force:1});toast('Orden guardada: '+x.num)};
-A.ocAnular=()=>conf('¿Anular la orden '+S.of.num+'?','<p>Queda en «Anuladas». No había movido stock ni dinero.</p>','ocAnularDo','Sí, anular');
-A.ocAnularDo=()=>{const x=S.ocs.find(y=>y.id===S.of.id);x.estado='ANULADA';S.of.dirty=false;go({view:'ocs',force:1});toast('Orden anulada: '+x.num)};
+A.ocAnular=()=>{S.modals.push({type:'ocanular',motivo:'',err:''});S.focus='#oca-m'};
+M.ocanular=m=>{const i=S.modals.indexOf(m);return{title:'Anular la orden '+S.of.num,cls:'sm',body:`<p style="margin-bottom:12px">Queda en «Anuladas». No había movido stock ni dinero.</p>${F('¿Por qué se anula?',`<textarea id="oca-m" data-b="modals.${i}.motivo" placeholder="Ej. el proveedor ya no tiene el producto">${esc(m.motivo)}</textarea>`,{req:1,err:m.err})}`,
+  foot:`<button class="btn" data-a="close">Volver</button><button class="btn danger" data-a="ocAnularDo">Sí, anular</button>`}};
+A.ocAnularDo=()=>{const m=S.modals[S.modals.length-1];if(m.motivo.trim().length<5){m.err='Escribe el motivo (al menos 5 letras).';S.focus='#oca-m';return}
+  const x=S.ocs.find(y=>y.id===S.of.id);Object.assign(x,{estado:'ANULADA',motivo:m.motivo.trim(),anPor:ROL[S.rol],anEn:HOY,anHora:ahora()});S.modals.pop();S.of.dirty=false;go({view:'ocs',force:1});toast('Orden anulada: '+x.num)};
 /* recibir: la orden se vuelve una compra con proveedor, productos, cantidades y costos ya escritos */
 A.ocRecibir=t=>{const x=t.dataset.cid?S.ocs.find(y=>y.id==t.dataset.cid):ocGuardar();if(!x)return;
   if(S.of&&S.of.id===x.id)S.of.dirty=false;
-  go({view:'compra',force:1,preset:{prov:String(x.prov),oc:x.id,dirty:true,lines:x.lines.map(l=>({pid:l.pid,pres:'-1',q:l.q,costo:l.costo,desc:'',dm:'BS',lote:'',venc:'',okRaro:false}))}});
+  go({view:'compra',force:1,preset:{prov:String(x.prov),oc:x.id,dirty:true,lines:x.lines.map(l=>({pid:l.pid,pres:'-1',q:inp(num(l.q)),costo:num(l.costo)?inp(num(l.costo)):'',desc:'',dm:'BS',lote:'',venc:'',okRaro:false}))}});
   toast(`Orden ${x.num} pasada a compra: revisa lo que llegó, escribe el documento y confirma.`)};
 
 /* ---------- cuentas por pagar a proveedores ---------- */

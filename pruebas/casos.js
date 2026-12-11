@@ -364,6 +364,20 @@ const FASES={
     await menu('Compras','Cuentas por pagar');await marcarFila('RIEGO ANDINO');await clic('Estado de cuenta');ver(/ESTADO DE CUENTA/i.test(capa().innerText),'estado de cuenta de RIEGO ANDINO');await salir();
     await clic('Informe general');ver(/INFORME GENERAL/i.test(capa().innerText),'informe general');await salir();
   });
+  await caso('C30','Anular una orden de compra pide el motivo',async()=>{
+    await menu('Compras','Nueva orden de compra');await elegir('Proveedor','RIEGO ANDINO');
+    await escribir('Agregar producto','Codo PVC');await clic('Codo PVC 1/2" × 90°');await escribir(porB('lines.0.q'),'100');await escribir(porB('lines.0.costo'),'1,75');
+    await clic('Guardar orden');const o=S.ocs.at(-1);
+    ver(o.lines[0].q===100&&o.lines[0].costo===1.75,'cantidad y costo se guardan como número (1,75 → 1.75)',JSON.stringify(o.lines[0]));
+    await menu('Compras','Órdenes de compra');await clic(o.num);
+    ver(S.of?.lines[0]?.costo==='1,75','al abrirla el costo se ve con coma',S.of?.lines[0]?.costo);
+    await clic('Anular orden');await clic('Sí, anular');
+    ver(o.estado==='PENDIENTE'&&/motivo/.test(capa().innerText),'sin motivo no se anula',o.estado);
+    await escribir('¿Por qué se anula?','El proveedor ya no trae ese codo.');await clic('Sí, anular');
+    ver(o.estado==='ANULADA'&&o.motivo==='El proveedor ya no trae ese codo.'&&o.anPor&&o.anEn,'queda anulada con motivo, quién y cuándo',o.estado+' · '+o.motivo);
+    await clic('Anuladas');await clic(o.num);
+    ver(/Anulada el .*El proveedor ya no trae ese codo/.test(document.body.innerText),'la orden anulada muestra el motivo');
+  });
 },
 /* ===================== NUBE · dos equipos con Google Sheets (falso: pruebas/nube-prueba.js) ===================== */
 nubeA:async()=>{

@@ -73,8 +73,8 @@ function seed(){
   const sv=crearProducto({n:'Instalación de riego por goteo (por m²)',tipo:'SERVICIO',cat:8,categ:14,uni:2,margen:0}),sv2=crearProducto({n:'Mantenimiento de bomba',tipo:'SERVICIO',cat:8,categ:14,uni:2,margen:0});
   const kt=crearProducto({n:'Kit riego jardín 20 m²',tipo:'KIT',cat:9,categ:15,uni:2,margen:30,comp:[{pid:id(5).id,q:20},{pid:id(6).id,q:40},{pid:id(8).id,q:1}]});
   S.alms.forEach(a=>{ensurePA(sv,a.id).precio=12;ensurePA(sv2,a.id).precio=150;ensurePA(kt,a.id).precio=260});
-  S.ocs.push({id:++S.seq.id,num:'OC-'+pad(++S.seq.oc),prov:+pv(1),fecha:'2026-12-03',entrega:'2026-12-10',obs:'Para la obra de Tiquipaya',estado:'PENDIENTE',lines:[{pid:id(1).id,q:'40',costo:'24'},{pid:id(3).id,q:'300',costo:'1,6'}]});
-  S.ocs.push({id:++S.seq.id,num:'OC-'+pad(++S.seq.oc),prov:+pv(4),fecha:'2026-12-05',entrega:'2026-12-12',obs:'',estado:'PENDIENTE',lines:[{pid:id(10).id,q:'200',costo:'1,9'},{pid:id(9).id,q:'10',costo:'38'}]});S._ent=[];
+  S.ocs.push({id:++S.seq.id,num:'OC-'+pad(++S.seq.oc),prov:+pv(1),fecha:'2026-12-03',entrega:'2026-12-10',obs:'Para la obra de Tiquipaya',estado:'PENDIENTE',lines:[{pid:id(1).id,q:40,costo:24},{pid:id(3).id,q:300,costo:1.6}]});
+  S.ocs.push({id:++S.seq.id,num:'OC-'+pad(++S.seq.oc),prov:+pv(4),fecha:'2026-12-05',entrega:'2026-12-12',obs:'',estado:'PENDIENTE',lines:[{pid:id(10).id,q:200,costo:1.9},{pid:id(9).id,q:10,costo:38}]});S._ent=[];
   if(SX.fin){SX.fin({id,pv,L});S._ent=[]}
 }
 function seedII(alm,fecha,lines){const doc='II-'+pad(++S.seq.ii),prov=ANON().id;lines.forEach(([p,q,c,l,v])=>entrada(p,alm,q,c,{fecha,tipo:'INV_INICIAL',doc,lote:l,venc:v,prov}));[...new Set(lines.map(x=>x[0]))].forEach(p=>evaluar(p,alm,'INV_INICIAL',doc,fecha))}
