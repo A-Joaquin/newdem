@@ -3,7 +3,7 @@
    Cómo funciona:
    - Al abrir: trae todo de Sheets. Si la hoja está vacía (primera vez), sube los datos de ejemplo marcados DEMO.
    - Después de cada acción compara cada registro con lo último guardado y sube solo lo que cambió (o se quitó).
-   - Cada 15 s (y al volver a la pestaña) trae lo que guardaron los otros equipos.
+   - Cada 10 s (y al volver a la pestaña) trae lo que guardaron los otros equipos (si nada cambió, Sheets responde rápido).
    - Origen: lo que vino de los datos de ejemplo tiene «demo: true» y se guarda como DEMO; todo lo nuevo es REAL.
    - Ids: cada equipo recibe un número (1…999) y sus ids terminan en ese número (1007, 2007…), así dos equipos
      que registran a la vez nunca usan el mismo id. Los números de documento (C-0001, R-0001…) se juntan con los de
@@ -124,7 +124,7 @@ async function nbIniciar(){
     NUBE.desde=r.ahora;nbSeqEquipo();NUBE.listo=true;nbVelo('');render();
     if(!r.iniciado){nbVelo('Primera vez: subiendo los datos de ejemplo (marcados DEMO) a Google Sheets…');const ok=await nbSubir(true);nbVelo('');if(!ok)throw new Error(NUBE.err)}
     nbEstado('ok');
-    setInterval(()=>{if(!document.hidden)nbCiclo()},15000);
+    setInterval(()=>{if(!document.hidden)nbCiclo()},10000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)nbCiclo()});
     addEventListener('beforeunload',e=>{if(NUBE.listo&&nbDiff().length){e.preventDefault();e.returnValue=''}});
   }catch(e){

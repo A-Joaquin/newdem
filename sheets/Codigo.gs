@@ -61,19 +61,33 @@ function todo(p) {
     const ss = SpreadsheetApp.getActive(), cfg = config(ss);
     let equipo = Number(p.dispositivo) || 0;
     if (!equipo) { equipo = (Number(cfg.get('dispositivos')) || 0) + 1; cfg.set('dispositivos', equipo); equipo = ((equipo - 1) % 999) + 1; }
-    const filas = [];
-    Object.keys(COLS).forEach(col => leer(hoja(ss, col)).filas.forEach(f => { if (!f.borrado) filas.push({ col, clave: f.clave, datos: f.datos }); }));
+    const filas = [], m = {};
+    Object.keys(COLS).forEach(col => { m[col] = 0; leer(hoja(ss, col)).filas.forEach(f => { if (f.ms > m[col]) m[col] = f.ms; if (!f.borrado) filas.push({ col, clave: f.clave, datos: f.datos }); }); });
+    cfg.set('cambios', JSON.stringify(m));
     return { ok: true, iniciado: cfg.get('iniciado') === 'SÍ', dispositivo: equipo, seq: JSON.parse(cfg.get('seq') || '{}'), ahora: Date.now(), filas };
   });
 }
-/* cambios: lo que se guardó después de «desde» (también lo borrado), para que cada equipo vea lo de los demás */
+/* cambios: lo que se guardó desde «desde» (también lo borrado), para que cada equipo vea lo de los demás.
+   Rápido: _config guarda en «cambios» el ms del último cambio de cada lista. Si ninguna cambió, responde solo con
+   _config (sin candado y sin abrir las 14 hojas) y devuelve el mismo «desde», así nada se salta. Si alguna cambió,
+   con el candado lee solo esas hojas. Sin «cambios» en _config (o si se borra esa fila) lee todas y lo vuelve a armar. */
 function cambios(desde) {
+  const ss = SpreadsheetApp.getActive(), cfg0 = config(ss), m0 = mapa(cfg0);
+  if (m0 && desde > 0 && Object.keys(COLS).every(col => (m0[col] || 0) < desde))
+    return { ok: true, ahora: desde, seq: JSON.parse(cfg0.get('seq') || '{}'), filas: [] };
   return conCandado(() => {
-    const ss = SpreadsheetApp.getActive(), cfg = config(ss), filas = [];
-    Object.keys(COLS).forEach(col => leerDesde(hoja(ss, col), desde).forEach(f => filas.push({ col, clave: f.clave, datos: f.datos, borrado: f.borrado, equipo: f.equipo })));
+    const cfg = config(ss), m = mapa(cfg), nuevo = {}, filas = [];
+    Object.keys(COLS).forEach(col => {
+      if (m && (m[col] || 0) < desde) { nuevo[col] = m[col] || 0; return; }
+      const r = leerDesde(hoja(ss, col), desde);
+      nuevo[col] = m ? Math.max(m[col] || 0, r.max) : r.max;
+      r.filas.forEach(f => filas.push({ col, clave: f.clave, datos: f.datos, borrado: f.borrado, equipo: f.equipo }));
+    });
+    if (!m) cfg.set('cambios', JSON.stringify(nuevo));
     return { ok: true, ahora: Date.now(), seq: JSON.parse(cfg.get('seq') || '{}'), filas };
   });
 }
+function mapa(cfg) { try { const m = JSON.parse(cfg.get('cambios') || 'null'); return m && typeof m === 'object' ? m : null; } catch (e) { return null; } }
 
 /* ---------- guardar ---------- */
 function guardar(b) {
@@ -81,7 +95,7 @@ function guardar(b) {
     const ss = SpreadsheetApp.getActive(), cfg = config(ss), ahora = Date.now(), reemplazos = [], porCol = {};
     (b.cambios || []).forEach(c => { if (COLS[c.col]) (porCol[c.col] = porCol[c.col] || []).push(c); });
     Object.keys(porCol).forEach(col => {
-      const sh = hoja(ss, col), L = leer(sh), nuevas = [];
+      const sh = hoja(ss, col), L = leerClaves(sh), nuevas = [];
       porCol[col].forEach(c => {
         let json = c.datos || '';
         if (!c.borrado && json.indexOf('data:image/') >= 0) {
@@ -90,36 +104,43 @@ function guardar(b) {
         }
         const fila = [c.clave, c.origen || '', texto(c.resumen || ''), new Date(ahora), b.por || '', b.dispositivo || '', c.borrado ? 'SÍ' : '', ahora].concat(trozos(json));
         const i = L.idx[c.clave];
-        if (i) { escribirFila(sh, i, fila, L.ancho); } else nuevas.push(fila);
+        if (i) { escribirFila(sh, i, fila, L); } else nuevas.push(fila);
       });
       if (nuevas.length) {
         const ancho = Math.max.apply(null, nuevas.map(f => f.length).concat([CAB.length]));
-        asegurarAncho(sh, ancho);
-        const desdeFila = sh.getLastRow() + 1;
-        formatos(sh, desdeFila, nuevas.length, ancho);
-        sh.getRange(desdeFila, 1, nuevas.length, ancho).setValues(nuevas.map(f => f.concat(Array(ancho - f.length).fill(''))));
+        if (ancho > CAB.length) asegurarAncho(sh, ancho);
+        sh.getRange(L.ultima + 1, 1, nuevas.length, ancho).setNumberFormats(formatos(nuevas.length, ancho))
+          .setValues(nuevas.map(f => f.concat(Array(ancho - f.length).fill(''))));
       }
     });
     const seq = JSON.parse(cfg.get('seq') || '{}');
-    Object.keys(b.seq || {}).forEach(k => { const v = Number(b.seq[k]); if (!(Number(seq[k]) >= v)) seq[k] = v; });
-    cfg.set('seq', JSON.stringify(seq));
+    let subio = false;
+    Object.keys(b.seq || {}).forEach(k => { const v = Number(b.seq[k]); if (!(Number(seq[k]) >= v)) { seq[k] = v; subio = true; } });
+    if (subio) cfg.set('seq', JSON.stringify(seq));
     if (b.inicial) cfg.set('iniciado', 'SÍ');
+    const m = mapa(cfg);
+    if (m && Object.keys(porCol).length) { Object.keys(porCol).forEach(col => { m[col] = ahora; }); cfg.set('cambios', JSON.stringify(m)); }
     return { ok: true, ahora, reemplazos, seq };
   });
 }
-function escribirFila(sh, i, fila, ancho) {
-  const w = Math.max(fila.length, ancho);
-  asegurarAncho(sh, w);
-  formatos(sh, i, 1, w);
-  sh.getRange(i, 1, 1, w).setValues([fila.concat(Array(w - fila.length).fill(''))]);
+/* fila que ya existe: ya tiene sus formatos desde que se creó; solo se le dan si ahora usa columnas de continuación.
+   Se escribe a lo ancho de la hoja para limpiar trozos viejos si el registro se achicó. */
+function escribirFila(sh, i, fila, L) {
+  if (L.ancho == null) L.ancho = Math.max(sh.getLastColumn(), CAB.length);
+  const w = Math.max(fila.length, L.ancho);
+  if (w > L.ancho) { asegurarAncho(sh, w); L.ancho = w; }
+  const r = sh.getRange(i, 1, 1, w);
+  if (fila.length > CAB.length) r.setNumberFormats(formatos(1, w));
+  r.setValues([fila.concat(Array(w - fila.length).fill(''))]);
 }
-/* texto en todo, salvo la fecha (columna 4) y los milisegundos (columna 8): así «6-1» no se vuelve una fecha */
-function formatos(sh, f0, n, ancho) {
-  sh.getRange(f0, 1, n, 3).setNumberFormat('@');
-  sh.getRange(f0, 4, n, 1).setNumberFormat('dd/mm/yyyy hh:mm:ss');
-  sh.getRange(f0, 5, n, 3).setNumberFormat('@');
-  sh.getRange(f0, 8, n, 1).setNumberFormat('0');
-  if (ancho > N_FIJAS) sh.getRange(f0, N_FIJAS + 1, n, ancho - N_FIJAS).setNumberFormat('@');
+/* texto en todo, salvo la fecha (columna 4) y los milisegundos (columna 8): así «6-1» no se vuelve una fecha.
+   Todo en una sola llamada (antes eran cinco por fila). */
+function formatos(n, ancho) {
+  const f = [];
+  for (let j = 0; j < ancho; j++) f.push(j === 3 ? 'dd/mm/yyyy hh:mm:ss' : j === 7 ? '0' : '@');
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(f.slice());
+  return out;
 }
 
 /* ---------- hojas ---------- */
@@ -156,13 +177,20 @@ function leer(sh) {
    así revisar cada 15 s es liviano aunque la hoja crezca */
 function leerDesde(sh, desde) {
   const n = sh.getLastRow() - 1;
-  if (n < 1) return [];
+  if (n < 1) return { filas: [], max: 0 };
   const H = sh.getRange(2, 1, n, N_FIJAS).getValues(), k = [];
-  H.forEach((v, i) => { if (String(v[0]) && (Number(v[7]) || 0) > desde) k.push(i); });
-  if (!k.length) return [];
+  let max = 0;
+  H.forEach((v, i) => { const ms = Number(v[7]) || 0; if (ms > max) max = ms; if (String(v[0]) && ms >= desde) k.push(i); });
+  if (!k.length) return { filas: [], max };
   const ancho = Math.max(sh.getLastColumn(), CAB.length), a = k[0], b = k[k.length - 1];
   const D = sh.getRange(2 + a, N_FIJAS + 1, b - a + 1, ancho - N_FIJAS).getValues();
-  return k.map(i => { const v = H[i]; return { clave: String(v[0]), borrado: v[6] === 'SÍ', equipo: Number(v[5]) || 0, datos: D[i - a].join('') }; });
+  return { max, filas: k.map(i => { const v = H[i]; return { clave: String(v[0]), borrado: v[6] === 'SÍ', equipo: Number(v[5]) || 0, datos: D[i - a].join('') }; }) };
+}
+/* para guardar: solo la columna de claves (en qué fila está cada registro); el ancho se pide solo si hace falta */
+function leerClaves(sh) {
+  const ultima = Math.max(sh.getLastRow(), 1), idx = {};
+  if (ultima > 1) sh.getRange(2, 1, ultima - 1, 1).getValues().forEach((v, k) => { const c = String(v[0]); if (c) idx[c] = k + 2; });
+  return { idx, ultima, ancho: null };
 }
 /* el JSON en trozos; ningún trozo empieza con = + - @ (Sheets lo tomaría como fórmula) */
 function trozos(s) {

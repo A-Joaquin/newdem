@@ -106,3 +106,11 @@ Esta es la copia de la opción C que van a probar el dueño y los trabajadores. 
   - Llega un movimiento de un tercer equipo: el stock y el promedio se recalculan, y al quitarlo vuelven.
   - La ruta escondida abre la página con el reporte, y al ir a otra pantalla se cierra.
 - Las fases 1–4 siguen dando 85 bien sin Sheets.
+
+## Guardar en Sheets era lento (11-dic)
+
+- **Síntoma:** al registrar un producto nuevo «no aparecía o tardaba mucho». Sí se guardaba, pero el servidor de Google tardaba: revisar si había algo nuevo, aunque no hubiera nada, tomaba 5 a 7 s (abría las 14 hojas), y guardar un producto con su compra tomaba unos 12 s (5 llamadas de formato por cada fila). Mientras tanto el candado frenaba a los demás equipos.
+- **Arreglo en `sheets/Codigo.gs`:** `_config` guarda en «cambios» la hora del último cambio de cada lista. Si nada cambió, responde con solo 4 llamadas, sin candado y sin abrir las hojas. Si algo cambió, lee solo esas hojas. Al guardar, el formato va en una sola llamada y solo se lee la columna de claves. Con los datos reales de la hoja: revisar sin cambios bajó de 45 a 4 llamadas y guardar un producto con su compra de 113 a 50. Si se borra la fila «cambios» de `_config`, se vuelve a armar sola.
+- **`nube.js`:** revisa cada 10 s (antes 15).
+- **`b/piezas.js`:** un producto nuevo que se abre y se deja sin nombre ni llegada ya no queda en «Registros sin terminar».
+- **Hay que actualizar Apps Script:** pegar el `Codigo.gs` nuevo y crear una versión nueva (Implementar › Gestionar implementaciones › lápiz › Nueva versión). La URL no cambia.

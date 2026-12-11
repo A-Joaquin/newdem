@@ -55,7 +55,10 @@ A.navGo=t=>{const[v,tab]=t.dataset.v.split(':');if(v==='inventario')S.inv.tab=ta
 const EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const eyeBtn=p=>`<button class="eye" data-a="go" data-v="prod" data-id="${p.id}" aria-label="Ver la ficha de ${esc(p.n)}" title="Ver la ficha">${EYE}</button>`;
 const viewGroup=v=>({prod:'productos',lleg:'productos',rev:'productos',listo:'productos',compra:'compras',compraVer:'compras'}[v]||v);
+/* demo: un producto nuevo sin nombre ni llegada no se guarda en «Registros sin terminar» (quedaban registros vacíos) */
+const regVacio=f=>!String(f.n||'').trim()&&!(f.lleg||[]).some(l=>num(l.q)>0||num(l.costo)>0);
 function go(to){
+  if(S.pf&&!S.pf.id&&S.pf.tipo==='PRODUCTO'&&S.pf.dirty&&!S.pf._did&&regVacio(S.pf))S.pf.dirty=false;
   const reg=!!S.pf&&!S.pf.id&&S.pf.tipo==='PRODUCTO'&&S.pf.dirty&&(S.view==='prod'||S.view==='rev'&&S.rv==='pf');
   const dirty=!reg&&(((S.view==='prod'||S.view==='rev'&&S.rv==='pf')&&S.pf?.dirty)||((S.view==='lleg'||S.view==='rev'&&S.rv==='lg')&&S.lg?.dirty)||(S.view==='compra'&&S.cf?.dirty&&(S.cf.lines.length||S.cf.prov))||(S.view==='oc'&&S.of?.dirty));
   if(reg&&!to.force){guardarReg();toast('Tu avance quedó guardado: lo retomas desde Inicio › Registros sin terminar.')}

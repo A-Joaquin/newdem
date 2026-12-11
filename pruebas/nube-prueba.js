@@ -11,7 +11,7 @@ function rango(sh,r,c,nr=1,nc=1){const R={
   setValues(V){V.forEach((f,i)=>f.forEach((v,j)=>{if(c+j>sh.maxCols)throw new Error(`Hoja ${sh.nombre}: columna ${c+j} fuera de la hoja (${sh.maxCols})`);const fila=sh.cel[r-1+i]||(sh.cel[r-1+i]=[]);fila[c-1+j]=v}));return R},
   setValue(v){return R.setValues([[v]])},
   getValues(){const out=[];for(let i=0;i<nr;i++){const f=sh.cel[r-1+i]||[],o=[];for(let j=0;j<nc;j++)o.push(f[c-1+j]??'');out.push(o)}return out},
-  setNumberFormat(){return R},setFontWeight(){return R},setBackground(){return R}};return R}
+  setNumberFormat(){return R},setNumberFormats(F){if(F.length!==nr||F.some(f=>f.length!==nc))throw new Error(`setNumberFormats: ${F.length}x${F[0]?.length} en un rango de ${nr}x${nc}`);return R},setFontWeight(){return R},setBackground(){return R}};return R}
 function hojaFalsa(nombre){const sh={nombre,cel:[],maxCols:26,
   getRange(a,b,c,d){return typeof a==='string'?rango(sh,1,1):rango(sh,a,b,c,d)},
   getLastRow(){let n=sh.cel.length;while(n&&!(sh.cel[n-1]||[]).some(v=>v!==''&&v!=null))n--;return n},
