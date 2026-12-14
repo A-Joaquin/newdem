@@ -14,7 +14,7 @@ Esta es la copia de la opción C que van a probar el dueño y los trabajadores. 
   node correr.js final 4
   ```
 
-  El último comando escribe `datos-demo.js`.
+  El último comando escribe `datos-demo.js`. **Desde el 14-dic el demo se entrega limpio** (`datos-demo.js` con `DEMO_DATOS=null` y la hoja vaciada con `sheets/Limpiar.gs`): no correr `final` mientras sea así, porque vuelve a poner los datos de ejemplo.
 
 ## Casos probados (85 comprobaciones, todas bien)
 

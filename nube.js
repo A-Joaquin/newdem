@@ -124,7 +124,7 @@ async function nbIniciar(){
       loc.forEach(m=>{if(!S.mej.some(x=>x.id===m.id))S.mej.push(m)});
     }else{NUBE.ult={};S.movs.forEach((m,i)=>{if(m._t==null)m._t=i})}
     NUBE.desde=r.ahora;nbSeqEquipo();NUBE.listo=true;nbVelo('');render();
-    if(!r.iniciado){nbVelo('Primera vez: subiendo los datos de ejemplo (marcados DEMO) a Google Sheets…');const ok=await nbSubir(true);nbVelo('');if(!ok)throw new Error(NUBE.err)}
+    if(!r.iniciado){nbVelo('Primera vez: preparando Google Sheets…');const ok=await nbSubir(true);nbVelo('');if(!ok)throw new Error(NUBE.err)}
     nbEstado('ok');
     setInterval(()=>{if(!document.hidden)nbCiclo()},5000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)nbCiclo()});

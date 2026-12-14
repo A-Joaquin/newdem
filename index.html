@@ -22,8 +22,8 @@
 <body>
 <!-- Demo para el dueño y los trabajadores: es la maqueta C tal cual (menú como SIESAM), copiada el 10-dic-2026.
      Los datos de ejemplo NO están escritos en código: se cargaron usando las pantallas del sistema (pruebas/casos.js),
-     un poco de cada caso de Inventario y Compras, y quedaron guardados en datos-demo.js; demo.js los carga al abrir
-     y «Reiniciar datos» vuelve a ellos. Por ahora los datos viven solo en la pestaña: más adelante se guardarán en Google Sheets.
+     un poco de cada caso de Inventario y Compras, y quedaron guardados en datos-demo.js; demo.js los carga al abrir.
+     14-dic-2026: entregado LIMPIO (datos-demo.js sin datos, hoja vaciada con sheets/Limpiar.gs); los datos viven en Google Sheets.
      Archivos: b/* y c/* = maqueta C; demo.js + datos-demo.js = arranque del demo; pruebas/ = la carga por pantalla y sus resultados. -->
 <div class="app c">
   <header class="chd" id="chd">
@@ -33,7 +33,7 @@
     </div>
     <div class="mrow">
       <nav class="mbar" id="nav" aria-label="Menú principal"></nav>
-      <div class="cfoot"><button id="reset" type="button" title="Vuelve a los datos de ejemplo del demo: se borra lo que hayas cargado">Reiniciar datos</button></div>
+      <div class="cfoot"><button id="reset" type="button" title="Borra lo que hayas cargado y deja el sistema vacío">Reiniciar datos</button></div>
     </div>
   </header>
   <div class="main">
