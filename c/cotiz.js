@@ -220,7 +220,7 @@ const devCantidad=(v,i)=>r4((v.devols||[]).reduce((s,d)=>s+(d.lines.find(l=>l.i=
 const devResto=(v,i)=>P(v.lines[i].pid)?.tipo==='SERVICIO'?0:r4(v.lines[i].q-devCantidad(v,i));
 const devDisponible=v=>v?.estado==='VIGENTE'&&v.lines.some((l,i)=>devResto(v,i)>0);
 function devAccion(v){
-  if(!devDisponible(v))return '';
+  if(!cotRol()||!devDisponible(v))return '';
   const p=S.permisosVenta.find(x=>x.dev?.id===v.id&&x.estado==='PENDIENTE'&&x.fecha===HOY&&x.dev.version===devVersion(v));
   if(p)return vDueno()?vBoton('devRevisar','Revisar devolución',p.id):'<span class="hint">Devolución pendiente de autorización</span>';
   return vBoton('devAbrir',devDirecta(v)?'Devolver':'Solicitar devolución',v.id);
