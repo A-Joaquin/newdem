@@ -407,7 +407,7 @@ nubeA:async()=>{
     await esperarSubida();ver(S.mej.some(m=>/otro equipo/.test(m.txt))&&nbDiff().length===0,'reporte guardado en Sheets');
   });
   await caso('NV1','Equipo A vende a un cliente nuevo',async()=>{
-    await menu('Ventas','Punto de venta');await clic('+ Nuevo cliente');
+    await menu('Ventas','Nueva venta');await clic('+ Nuevo cliente');
     await escribir('Nombre','Cliente de prueba A');await clic('Guardar cliente');
     await clic('Tubo PVC 1/2" × 6 m');await escribir('P.U.','100');
     await clic('Realizar venta');await clic('Confirmar venta');await clic('Cerrar');
@@ -472,7 +472,7 @@ FASES[5]=async()=>{
     ver(!!fila('Riegos del Valle')&&S.clientes.some(c=>c.nit==='1234567011'),'cliente y NIT en la ficha');
   });
   await caso('V2','Mostrador, efectivo y nota en el visor',async()=>{
-    await menu('Ventas','Punto de venta');await clic('Buscar (F9)');await marcarFila(tubo);await clic('Agregar (1)');
+    await menu('Ventas','Nueva venta');await clic('Buscar (F9)');await marcarFila(tubo);await clic('Agregar (1)');
     await escribir('Cant.','2');await clic('Realizar venta');
     await escribir('Efectivo','1');await clic('Confirmar venta');
     ver(!S.ventas.length&&stk(tubo).stock===inicio&&/Faltan/.test(capa().innerText),'no acepta efectivo insuficiente');
@@ -483,7 +483,7 @@ FASES[5]=async()=>{
     await clic('Nota de entrega');ver(/NOTA DE ENTREGA/.test(capa().innerText),'cambia a nota de entrega');await clic('Cerrar');
   });
   await caso('V3','Factura, descuento, QR y efectivo',async()=>{
-    await menu('Ventas','Punto de venta');await elegir('Cliente','Riegos del Valle');await clic(tubo);
+    await menu('Ventas','Nueva venta');await elegir('Cliente','Riegos del Valle');await clic(tubo);
     await escribir('P.U.','100');await escribir('Descuento general','10');
     await marcar('Con factura');await marcar('Con factura',false);await marcar('Con factura');
     ver(campo('NIT o CI').value==='1234567011','NIT de la ficha');
@@ -514,7 +514,7 @@ FASES[5]=async()=>{
     await clic('Ver',{en:fila(numero)});ver(!!capa().querySelector('.pd-stamp'),'nota marcada como anulada');await clic('Cerrar');
   });
   await caso('V6','Vendedor, metros y rollos, autorización de precio',async()=>{
-    await almacen('Tienda Quillacollo');await usuario('Vendedor');await menu('Ventas','Punto de venta');
+    await almacen('Tienda Quillacollo');await usuario('Vendedor');await menu('Ventas','Nueva venta');
     await clic('+ Nuevo cliente');await escribir('Nombre','Juana Rojas');await escribir('Celular','76543210');await clic('Guardar cliente');
     ver(S.clientes.some(c=>c.n==='Juana Rojas'&&c.id==S.vf.cliente),'alta rápida y selección');
     await clic(mang);await escribir('P.U.','1');
@@ -536,7 +536,7 @@ FASES[5]=async()=>{
   await caso('V7','Stock agregado, kit y servicio',async()=>{
     // I18 desactivó el servicio.
     await menu('Inventario','Productos');await elegir('Estado','Inactivos');await marcarFila('Instalación de riego');await clic('Activar');
-    await menu('Ventas','Punto de venta');await clic('Buscar (F9)');await marcarFila('Kit riego');await marcarFila('Instalación de riego');await clic('Agregar (2)');
+    await menu('Ventas','Nueva venta');await clic('Buscar (F9)');await marcarFila('Kit riego');await marcarFila('Instalación de riego');await clic('Agregar (2)');
     const st=stk(tubo).stock;
     const kit=()=>[...capa().querySelectorAll('.v-linea')].find(e=>e.innerText.includes('Kit riego'));
     await escribir('Cant.','9999',{en:kit()});await clic('Realizar venta');
@@ -546,7 +546,7 @@ FASES[5]=async()=>{
     await clic('Cerrar');
   });
   await caso('V8','Vendedores distintos y permiso de edición',async()=>{
-    await menu('Ventas','Punto de venta');await clic('Reglas de venta');
+    await menu('Ventas','Nueva venta');await clic('Reglas de venta');
     await escribir('Vendedores','Rosa, José');await clic('Guardar');
     await usuario('Vendedor');await clic(tubo);await escribir('P.U.','80');
     await clic('Realizar venta');await clic('Confirmar venta');await clic('Cerrar');
@@ -561,7 +561,7 @@ FASES[5]=async()=>{
   let primera,segunda,recibo;
   const venta=n=>S.ventas.find(v=>v.num===n);
   const credito=async monto=>{
-    await menu('Ventas','Punto de venta');await elegir('Cliente',nombre);await clic(tubo);
+    await menu('Ventas','Nueva venta');await elegir('Cliente',nombre);await clic(tubo);
     await escribir('P.U.',monto);await clic('Realizar venta');await marcar('Pago posterior');
   };
   await caso('V9','Crédito con adelanto y vencimiento automático',async()=>{
@@ -636,7 +636,7 @@ FASES[5]=async()=>{
   const guardarCot=async()=>{await clic('Guardar cotización');await clic('Cerrar')};
   await caso('V19','Cotizar en mostrador sin mover stock y ver PDF',async()=>{
     const st=stk(tubo).stock,m=S.movs.length;
-    await usuario('Vendedor');await menu('Ventas','Punto de venta');await clic('Cotizar');
+    await usuario('Vendedor');await menu('Ventas','Nueva venta');await clic('Cotizar');
     await escribir('Nombre de mostrador','Marta Ríos');await clic(tubo);await escribir('Cant.','4');await escribir('P.U.','80');
     await escribir('Descuento general','20');await clic('Guardar cotización');
     ver(!S.cots.length,'pide celular también en mostrador');
@@ -719,7 +719,7 @@ FASES[5]=async()=>{
     ver(!financiada.saldo&&d.abono===50&&d.dinero===150&&d.met==='EFECTIVO','cancela el saldo de 50 y reintegra 150');
   });
   await caso('V27b','Permiso del día y un movimiento por lote',async()=>{
-    await menu('Ventas','Punto de venta');await clic('Reglas de venta');
+    await menu('Ventas','Nueva venta');await clic('Reglas de venta');
     await marcar('El Vendedor puede devolver');await clic('Guardar');await usuario('Vendedor');
     const peg='Pegamento PVC 1/4 gal',st=stk(peg).stock;
     await clic(peg);await escribir('Cant.','4');await clic('Realizar venta');await clic('Confirmar venta');await clic('Cerrar');
@@ -731,7 +731,7 @@ FASES[5]=async()=>{
     await clic('Confirmar devolución');await clic('Cerrar');
     const lotes=S.lotes.filter(l=>l.pid===prod(peg).id&&l.alm===1);
     ver(stk(peg).stock===st-1&&S.movs.length===m+2&&lotes.find(l=>l.num==='P-2610').disp===5&&lotes.find(l=>l.num==='P-2611').disp===10,'tres salidas y dos entradas en los lotes originales');
-    await usuario('Dueño');await menu('Ventas','Punto de venta');await clic('Reglas de venta');
+    await usuario('Dueño');await menu('Ventas','Nueva venta');await clic('Reglas de venta');
     await marcar('El Vendedor puede devolver',false);await clic('Guardar');
   });
 };
@@ -747,7 +747,7 @@ FASES[6]=async()=>{
   });
   await caso('V17','El Vendedor no da crédito en mora',async()=>{
     const n=S.ventas.length;
-    await usuario('Vendedor');await menu('Ventas','Punto de venta');await elegir('Cliente',nombre);
+    await usuario('Vendedor');await menu('Ventas','Nueva venta');await elegir('Cliente',nombre);
     await clic('Tubo PVC 1/2" × 6 m');await escribir('P.U.','80');await clic('Realizar venta');await marcar('Pago posterior');await clic('Confirmar venta');
     ver(/Cliente en mora/.test(capa().innerText)&&!/Supera el límite/.test(capa().innerText)&&S.ventas.length===n,'bloqueado aunque sobra límite');
     await clic('Volver');await clic('Restablecer');await usuario('Dueño');

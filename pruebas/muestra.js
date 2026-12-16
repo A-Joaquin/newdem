@@ -17,7 +17,7 @@ async function muOperador(rol,nombre,alm='Almacén central'){
   if(nombre)await elegir(document.querySelector('#top [data-b="vOperador"]'),nombre);
 }
 async function muVender({cliente,items,credito,adelanto,qr,factura,entrega}){
-  await menu('Ventas','Punto de venta');
+  await menu('Ventas','Nueva venta');
   if(cliente)await elegir('Cliente',cliente);
   await muAgregar(items);
   if(factura)await marcar('Con factura');
@@ -37,7 +37,7 @@ async function muCliente({n,tipo,doc,cel,razon,dir,tel,lim,dias}){
   await clic('Guardar cliente');ver(S.clientes.some(c=>c.n===n),'cliente '+n);
 }
 async function muCotizar({cliente,items,validez,ref,garantia}){
-  await menu('Ventas','Punto de venta');await clic('Cotizar');await elegir('Cliente',cliente);
+  await menu('Ventas','Nueva venta');await clic('Cotizar');await elegir('Cliente',cliente);
   await muAgregar(items);
   if(validez)await escribir('Validez',String(validez));if(ref)await escribir('Referencia',ref);if(garantia)await escribir('Garantía',garantia);
   await clic('Guardar cotización');const c=S.cots.at(-1);await clic('Cerrar');
@@ -55,7 +55,7 @@ const muVenta=(n,f=()=>true)=>S.ventas.filter(v=>v.nombre===n&&f(v)).at(-1);
 /* Jornada 1 · jueves 11 de diciembre */
 FASES[11]=async()=>{
   await caso('M1','Reglas y clientes',async()=>{
-    await menu('Ventas','Punto de venta');await clic('Reglas de venta');await escribir('Vendedores','Rosa, José');await clic('Guardar');
+    await menu('Ventas','Nueva venta');await clic('Reglas de venta');await escribir('Vendedores','Rosa, José');await clic('Guardar');
     const C=[
       {n:'Agropecuaria San Benito',tipo:'NIT',doc:'1023456027',razon:'Agropecuaria San Benito SRL',cel:'71711122',dir:'Av. Blanco Galindo km 9, Quillacollo',lim:3000,dias:15},
       {n:'Hacienda El Paso',tipo:'CI',doc:'4567891',cel:'72233445',dir:'Comunidad El Paso, Quillacollo',lim:1500,dias:7},
