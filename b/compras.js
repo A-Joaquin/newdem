@@ -2,7 +2,8 @@
    Se carga en orden desde b-combinada.html; todos los archivos comparten el ámbito global. */
 /* ---------- compras: lista ---------- */
 V.compras=()=>{
-  const bs=S.compras.filter(c=>c.estado==='BORRADOR'),vig=S.compras.filter(c=>c.estado==='VIGENTE'),an=S.compras.filter(c=>c.estado==='ANULADA');
+  const compras=S.compras.filter(c=>!esSaldoAnt(c));
+  const bs=compras.filter(c=>c.estado==='BORRADOR'),vig=compras.filter(c=>c.estado==='VIGENTE'),an=compras.filter(c=>c.estado==='ANULADA');
   const tabs=`<div class="tabs">${[['reg','Registradas ('+vig.length+')'],['prep','En preparación ('+bs.length+')'],['anu','Anuladas ('+an.length+')']].map(([k,l])=>`<button class="${S.ctab===k?'on':''}" data-a="ctab" data-v="${k}">${l}</button>`).join('')}</div>`;
   const head=`<div class="ph"><div><h1>Compras</h1><p class="sub">Toca una compra para verla, pagarla o anularla.</p></div><div class="acts"><button class="btn pri" data-a="nuevaCompra">+ Registrar compra</button></div></div>`+tabs;
   if(S.ctab==='prep')return head+`<div class="scroll"><table class="tbl stack"><thead><tr><th>Proveedor</th><th>Documento</th><th>Almacén</th><th class="r">Productos</th><th class="r">Total</th><th>Última vez</th></tr></thead><tbody>${bs.map(c=>`<tr class="click" data-a="go" data-v="compra" data-cid="${c.id}"><td><b>${esc(PV(c.prov)?.n||'Sin proveedor')}</b></td><td>${TC[c.tc]} ${esc(c.nc)||'—'}</td><td>${esc(almN(c.alm))}</td><td class="r">${c.lines.length}</td><td class="r">${fm(cc(c).total)}</td><td>${fd(c.act)}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">Ninguna compra a medias.</td></tr>'}</tbody></table></div>`;
@@ -151,8 +152,8 @@ M.pagar=m=>{const i=S.modals.indexOf(m),c=S.compras.find(x=>x.id===m.cid),d=m.d,
   return{title:'Pagar · '+c.num,cls:'sm',body:`<div class="g" style="grid-template-columns:1fr">${c.cuotas.length?F('Cuota',`<select data-b="${b('cuota')}" data-on="cuota">${opts(c.cuotas.filter(x=>x.estado==='PENDIENTE').map(x=>[x.n,'Cuota '+x.n+' · vence '+fd(x.fecha)+' · saldo '+fm(x.saldo)]),d.cuota)}</select>`):''}${F('Monto (Bs)',`<input id="pg-m" class="num" inputmode="decimal" data-b="${b('monto')}" value="${esc(d.monto)}">`,{req:1,err:m.err})}${F('Pagado con',`<select data-b="${b('met')}">${opts(Object.entries(MP),d.met)}</select>`)}${F('Fecha',`<input type="date" data-b="${b('fecha')}" value="${esc(d.fecha)}">`)}</div><p class="hint" style="margin-top:10px">Saldo de la compra: Bs ${fm(c.saldo)}${q?' · de esta cuota: Bs '+fm(q.saldo):''}</p>`,foot:'<button class="btn" data-a="close">Cancelar</button><button class="btn pri" data-a="pagarSave">Registrar pago</button>'}};
 ON.cuota=()=>{const m=S.modals[S.modals.length-1],c=S.compras.find(x=>x.id===m.cid),q=c.cuotas.find(x=>String(x.n)===m.d.cuota);if(q)m.d.monto=inpm(q.saldo)};
 A.pagarSave=()=>{const m=S.modals[S.modals.length-1],c=S.compras.find(x=>x.id===m.cid),d=m.d,v=r2(num(d.monto)),q=c.cuotas.find(x=>String(x.n)===d.cuota);
-  if(v<=0){m.err='Escribe el monto.';return}const tope=q?q.saldo:c.saldo;if(v>tope+.001){m.err='No puede pasar el saldo'+(q?' de la cuota':'')+' (Bs '+fm(tope)+').';return}
-  pagar(c,v,d.met,q?q.n:null,d.fecha,q?'Cuota '+q.n:'Pago');S.modals.pop();toast('Pago registrado: Bs '+fm(v)+' · saldo Bs '+fm(c.saldo));
+  if(v<=0){m.err='Escribe el monto.';return}const tope=q?q.saldo:c.saldo;if(v>tope+.001){m.err=(m.v2?'No puede pasar lo que se debe':'No puede pasar el saldo')+(q?' de la cuota':'')+' (Bs '+fm(tope)+').';return}
+  pagar(c,v,d.met,q?q.n:null,d.fecha,q?'Cuota '+q.n:'Pago');S.modals.pop();toast('Pago registrado: Bs '+fm(v)+(m.v2?' · debe Bs ':' · saldo Bs ')+fm(c.saldo));
 };
 A.anularOpen=t=>{if(S.rol!=='DUENO')return;S.modals.push({type:'anular',cid:+t.dataset.id,motivo:'',err:''})};
 function stockFalta(c){const by={};c.lines.forEach(l=>{by[l.pid]=(by[l.pid]||0)+l.qb});return Object.entries(by).map(([pid,q])=>{const pa=PA(+pid,c.alm);return{p:P(+pid),q,hay:pa?pa.stock:0}}).filter(x=>x.hay+1e-9<x.q)}
@@ -169,7 +170,9 @@ A.anularDo=()=>{const m=S.modals[S.modals.length-1],c=S.compras.find(x=>x.id===m
   c.lines.forEach(l=>salida(P(l.pid),c.alm,l.qb,l.neto,{fecha:HOY,tipo:'ANULACION',doc:c.num,docOrig:c.num,lote:l.lote}));
   [...new Set(c.lines.map(l=>l.pid))].forEach(pid=>{const r=evaluar(P(pid),c.alm,'ANULACION',c.num,HOY);if(r)c.cps.push(r.id)});
   c.estado='ANULADA';c.motivo=m.motivo.trim();c.anPor=ROL[S.rol];c.anEn=HOY;c.cuotas.forEach(q=>{if(q.estado==='PENDIENTE')q.estado='CANCELADA'});c.saldo=0;
-  S.modals.pop();S.modals.push({type:'aviso',title:'Compra '+c.num+' anulada',html:'<p>El stock volvió a como estaba y se recalcularon costo y precio. Si había un error, copia la compra para registrarla bien.</p>',extra:`<button class="btn pri" data-a="copiar" data-id="${c.id}">Copiar para corregir</button>`});
+  S.modals.pop();
+  if(esSaldoAnt(c)){toast('Saldo anterior '+c.num+' anulado.');return}
+  S.modals.push({type:'aviso',title:'Compra '+c.num+' anulada',html:'<p>El stock volvió a como estaba y se recalcularon costo y precio. Si había un error, copia la compra para registrarla bien.</p>',extra:`<button class="btn pri" data-a="copiar" data-id="${c.id}">Copiar para corregir</button>`});
 };
 A.copiar=t=>{const c=S.compras.find(x=>x.id==t.dataset.id),src=clone(c.src);S.modals=[];go({view:'compra',force:1});S.cf={...nuevaCf(),...src,id:null,estado:'BORRADOR',obs:'Corrige '+c.num+(src.obs?' · '+src.obs:''),dirty:true,q:''};toast('Copia lista: corrige lo necesario y confirma.')};
 

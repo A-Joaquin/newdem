@@ -1,0 +1,47 @@
+/* Cuentas por pagar 2 · resumen de Inicio y compras desplegadas en la misma lista. */
+.p2-res,.p2-avisos{margin-bottom:14px}
+.p2-res .tl .v{white-space:normal;overflow-wrap:anywhere}
+.p2-avisos .gh{margin-bottom:0}
+.p2-avisos .lst li{padding:5px 0;font-size:14px}
+.p2-avisos .lst li:last-child{padding-bottom:0}
+.p2-ambar{color:var(--wait)}
+.p2-filtros .seg,.p2-tab .chk{margin:0}
+.p2-filtros input[type=search]{flex:1 1 280px;max-width:420px}
+.p2-filtro,.p2-total{font-size:14px;color:var(--mute);font-weight:600}
+.p2-tab .acts{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+.p2-tab .acts .hint{max-width:160px}
+.p2-tab .lnk{text-align:left;overflow-wrap:anywhere}
+.p2-tab th,.p2-tab th.r{white-space:normal}
+.p2-tab .p2-prov>td:first-child{min-width:190px}
+.p2-tab .p2-prov .lnk{font-size:15px;text-decoration:none}
+.p2-tab .p2-abierto>td,.p2-tab .p2-prov:hover>td{background:var(--wbg)}
+.p2-tab .p2-det>td{background:var(--soft);padding:8px 14px 14px;border-left:3px solid var(--water);text-align:left}
+.p2-tab .gh{margin-bottom:4px}
+.p2-tab .chk{font-size:14px}
+.p2-interior{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:9px}
+.p2-interior .p2-det>td{border-left-color:var(--line)}
+.p2-tab .p2-an>td,.p2-tab .p2-an .lnk{color:var(--mute);text-decoration:line-through}
+.p2-tab .p2-an .ch{display:inline-block;text-decoration:none}
+.p2-tab .p2-prov .acts{min-width:215px}
+
+@media (max-width: 600px){
+  .p2-res{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .p2-res .tl{padding:9px}
+  .p2-res .tl .k{white-space:normal}
+  .p2-res .tl .v{font-size:clamp(16px,4.4vw,21px)}
+  .p2-tab,.p2-tab tbody,.p2-reparto,.p2-reparto tbody,.p2-reparto tfoot{display:block}
+  .p2-tab tr,.p2-reparto tr{grid-template-columns:minmax(0,1fr);padding:8px 10px;background:var(--card)}
+  .p2-tab tr>td,.p2-reparto tr>td{min-width:0;padding:4px 0;border:0}
+  .p2-tab .p2-prov,.p2-tab.p2-hechos tr{margin-bottom:8px;border:1px solid var(--line);border-radius:12px}
+  .p2-tab .p2-abierto{margin:0;border-radius:12px 12px 0 0}
+  .p2-tab .p2-det{padding:0;margin-bottom:8px}
+  .p2-tab .p2-det>td{padding:6px}
+  .p2-tab .p2-det>td::before,.p2-tab td[data-l=""]::before,.p2-tab .p2-prov>td:first-child::before{content:none}
+  .p2-tab .p2-prov>td:first-child{text-align:left}
+  .p2-tab .p2-prov .acts{min-width:0}
+  .p2-tab .acts .btn,.p2-cab .acts .btn{flex:auto}
+  .p2-tab td :is(.btn,.lnk,.cx-fm),.p2-avisos :is(.btn,.lnk),.p2-filtros :is(button,.lnk),.p2-cab .btn{min-height:44px}
+  .p2-tab .cx-fm{min-width:44px}
+  .p2-tab td::before{max-width:54%;white-space:normal}
+  .p2-reparto tfoot td[colspan]::before{content:none}
+}

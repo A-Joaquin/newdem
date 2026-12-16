@@ -13,7 +13,7 @@ const cIco=k=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentCo
 /* [clave, texto, submenú]; en el submenú: [vista, texto, nuevo?] y '-' para separar, como en SIESAM */
 const CNAV=[['inicio','Inicio'],
   ['inv','Inventario',[['productos','Productos'],['prod','Nuevo producto',1],['categs','Categorías'],['inventario:lm','Líneas y marcas'],'-',['inventario:stock','Stock'],['inventario:movs','Movimientos'],['inventario:lotes','Lotes']]],
-  ['com','Compras',[['compras','Compras'],['compra','Nueva compra',1],['ocs','Órdenes de compra'],['oc','Nueva orden de compra',1],['cxp','Cuentas por pagar'],['provs','Proveedores']]]];
+  ['com','Compras',[['compras','Compras'],['compra','Nueva compra',1],['ocs','Órdenes de compra'],['oc','Nueva orden de compra',1],['cxp','Cuentas por pagar 1'],['cxp2','Cuentas por pagar 2'],['provs','Proveedores']]]];
 /* Ventas como Compras: cada lista con su «Nueva…» debajo; cobros y clientes aparte; reglas solo para el dueño */
 CNAV.push(['ven','Ventas',[['ventas','Ventas'],['venta','Nueva venta',1],['cotiz','Cotizaciones'],['cotiz:nueva','Nueva cotización',1],'-',
   ['cxc','Cuentas por cobrar'],['cxc:pagos','Cobros'],['clientes','Clientes'],['clientes:nuevo','Nuevo cliente',1],'-',['venta:reglas','Reglas de venta']]]);
@@ -24,6 +24,7 @@ const cVenCuentas=()=>({
   mora:S.clientes.filter(c=>[...(c.iniciales||[]),...S.ventas.filter(v=>v.cliente==c.id&&v.estado==='VIGENTE'&&v.credito)].some(v=>crMora(v)>0)).length});
 {const n0=navOn;navOn=k=>{const v=S.view,cot=v==='venta'&&!!S.vf?.cot&&!S.vf.cot.id;
   if(k==='venta')return v==='venta'&&!cot;if(k==='cotiz:nueva')return cot;if(k==='venta:reglas'||k==='clientes:nuevo')return false;
+  if(k==='cxp2')return v==='cxp2';
   if(k==='cxc:pagos')return v==='cxc'&&S.cr?.tab==='pagos';if(k==='cxc')return (v==='cxc'&&S.cr?.tab!=='pagos');return n0(k)}}
 {const g0=A.navGo;A.navGo=t=>{const[v,tab]=t.dataset.v.split(':');
   if(v==='cxc'){go({view:'cxc'});crFiltros().tab=tab||'cuentas';return}
@@ -38,7 +39,7 @@ navHTML=()=>{
   const bs=S.compras.filter(c=>c.estado==='BORRADOR').length,dr=S.drafts.length,mj=S.mej.filter(r=>!r.rev).length;
   const bd=(n,t)=>n?`<span class="bd" title="${t}">${n}</span>`:'';
   const vc=cVenCuentas(),bdV={ventas:bd(vc.entregar,'ventas por entregar'),cotiz:bd(vc.cot,'cotizaciones que vencen en 3 días o menos'),cxc:bd(vc.mora,'clientes con deuda vencida')};
-  const bdSub=x=>x==='compras'?bd(bs,'compras en preparación'):x==='prod'?bd(dr,'registros sin terminar'):bdV[x]||'';
+  const bdSub=x=>x==='cxp2'?bd(PVS().filter(p=>cuentaDe(p.id).venc>.001).length,'proveedores con deuda vencida'):x==='compras'?bd(bs,'compras en preparación'):x==='prod'?bd(dr,'registros sin terminar'):bdV[x]||'';
   return CNAV.map(([k,t,sub])=>{
     if(S.rol==='VENDEDOR'&&k!=='ven'&&k!=='inicio'||S.rol==='ALMACENERO'&&k==='ven')return '';
     if(!sub){const on=navOn(k);return `<a href="#" id="mb-${k}" class="mi${on?' on':''}"${on?' aria-current="page"':''} data-a="mGo" data-v="${k}">${cIco(k)}<span>${t}</span>${k==='mejoras'?bd(mj,'sin revisar'):''}</a>`}

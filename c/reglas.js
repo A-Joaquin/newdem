@@ -14,7 +14,7 @@ const ahora=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+
 const diasEntre=(a,b)=>Math.round((new Date(b+'T00:00')-new Date(a+'T00:00'))/864e5);
 const tardeDe=c=>c.reg?.en&&c.fecha?diasEntre(c.fecha,c.reg.en):0;
 const plazoDe=c=>{const v=parseInt(c.plazo);return v>0?v:(PV(c.prov)?.dias||30)};
-const docTxt=c=>`${TC[c.tc]||''}${c.nc?' '+c.nc:c.tc==='OTRO'?'':c.sinNum?' sin número':c.faltaDoc?' (N° pendiente)':''}`;
+const docTxt=c=>esSaldoAnt(c)?'Saldo anterior':`${TC[c.tc]||''}${c.nc?' '+c.nc:c.tc==='OTRO'?'':c.sinNum?' sin número':c.faltaDoc?' (N° pendiente)':''}`;
 const logC=(c,t,m)=>(c.log=c.log||[]).push({fecha:HOY,hora:ahora(),por:ROL[S.rol],t,m:m||''});
 
 /* ---------- compras duplicadas ---------- */
@@ -23,7 +23,7 @@ const dupDoc=c=>{if(c.tc==='OTRO'||c.sinNum||c.faltaDoc||!c.prov)return null;con
   return S.compras.find(x=>x.id!==self&&x.id!==c.juntaDe&&x.estado!=='ANULADA'&&x.prov==c.prov&&x.tc===c.tc&&norm(x.nc)===nc)||null};
 /* parecida: el mismo N° con otro tipo de documento, o el mismo día y el mismo total (pide confirmar que es otra) */
 const dupSuave=(c,k)=>{if(!c.prov||!c.fecha)return null;const self=c.edit||c.id,nc=c.sinNum||c.faltaDoc?'':norm(c.nc);
-  for(const x of S.compras){if(x.id===self||x.estado!=='VIGENTE'||x.prov!=c.prov)continue;
+  for(const x of S.compras){if(esSaldoAnt(x)||x.id===self||x.estado!=='VIGENTE'||x.prov!=c.prov)continue;
     if(nc&&c.tc!=='OTRO'&&norm(x.nc)===nc&&x.tc!==c.tc)return{x,por:`ya tiene el N° ${x.nc} como ${TC[x.tc]}`};
     if(x.fecha===c.fecha&&k.total>0&&Math.abs(x.total-k.total)<=.05)return{x,por:`es del mismo proveedor, del mismo día y por el mismo total (Bs ${fm(x.total)})`}}
   return null};

@@ -61,7 +61,7 @@ A.pvUsar=t=>{const m=S.modals.pop(),p=PV(t.dataset.id);if(m.for){setp(m.for,Stri
 /* cambia el proveedor «a» por «b» en todo lo que lo nombra (compras, borradores, órdenes, existencias, llegadas…) */
 function provRemap(o,a,b,seen){if(!o||typeof o!=='object'||seen.has(o))return;seen.add(o);
   for(const k of Object.keys(o)){const v=o[k];if(k==='prov'&&(v===a||v===String(a)))o[k]=typeof v==='string'?String(b):b;else if(v&&typeof v==='object')provRemap(v,a,b,seen)}}
-const pvResumen=pid=>{const cu=cuentaDe(pid);return{n:S.compras.filter(c=>c.estado==='VIGENTE'&&c.prov==pid).length,deuda:cu.deuda,venc:cu.venc,oc:S.ocs.filter(o=>o.estado==='PENDIENTE'&&o.prov==pid).length,bor:S.compras.filter(c=>c.estado==='BORRADOR'&&c.prov==pid).length,ii:new Set(S.movs.filter(x=>x.tipo==='INV_INICIAL'&&x.prov==pid).map(x=>x.doc)).size}};
+const pvResumen=pid=>{const cu=cuentaDe(pid);return{n:S.compras.filter(c=>!esSaldoAnt(c)&&c.estado==='VIGENTE'&&c.prov==pid).length,deuda:cu.deuda,venc:cu.venc,oc:S.ocs.filter(o=>o.estado==='PENDIENTE'&&o.prov==pid).length,bor:S.compras.filter(c=>c.estado==='BORRADOR'&&c.prov==pid).length,ii:new Set(S.movs.filter(x=>x.tipo==='INV_INICIAL'&&x.prov==pid).map(x=>x.doc)).size}};
 A.pvUnirOpen=t=>{if(S.rol!=='DUENO'||!t.dataset.id)return;S.modals.push({type:'pvunir',keep:+t.dataset.id,otro:t.dataset.o?String(t.dataset.o):''})};
 A.pvSwap=()=>{const m=S.modals[S.modals.length-1];if(!m.otro)return;const k=m.keep;m.keep=+m.otro;m.otro=String(k)};
 M.pvunir=m=>{const i=S.modals.indexOf(m),K=PV(m.keep),O=m.otro?PV(m.otro):null,sim=pvParecidos(K,K.id).map(x=>x.p.id);
