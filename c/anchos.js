@@ -1,0 +1,60 @@
+/* Ancho de columnas a gusto (prueba). Un botón discreto sobre cada lista; los anchos se guardan
+   en este navegador por pantalla y por juego de columnas («Con productos» y «Resumido» van aparte). */
+const ANCH={edit:false,k:'mr.anchos'};
+const anchLeer=()=>{try{return JSON.parse(localStorage.getItem(ANCH.k))||{}}catch(e){return {}}};
+const anchGuardar=o=>{try{localStorage.setItem(ANCH.k,JSON.stringify(o))}catch(e){}};
+const anchCab=t=>[...t.tHead.rows[0].cells];
+const anchClave=t=>S.view+'|'+anchCab(t).map(th=>th.innerText.trim()).join('|');
+/* En el celular las listas se vuelven tarjetas: ahí no se ajusta nada. */
+const anchTablas=()=>matchMedia('(max-width:700px)').matches?[]:
+  [...document.querySelectorAll('#view .scroll>table.tbl')].filter(t=>t.tHead?.rows.length===1&&anchCab(t).length>=4);
+function anchAplicar(t,w){
+  anchCab(t).forEach((th,i)=>{th.style.width=th.style.minWidth=th.style.maxWidth=w[i]+'px'});
+  Object.assign(t.style,{tableLayout:'fixed',width:w.reduce((a,b)=>a+b,0)+'px',minWidth:'0'});
+  t.classList.add('anch-fijo');
+}
+function anchManijas(t,k){
+  const ths=anchCab(t);
+  let w=anchLeer()[k];
+  if(!w||w.length!==ths.length){w=ths.map(th=>Math.round(th.getBoundingClientRect().width));anchAplicar(t,w)}
+  t.classList.add('anch-edit');
+  const guardar=()=>{const g=anchLeer();g[k]=w;anchGuardar(g)};
+  ths.forEach((th,i)=>{
+    if(getComputedStyle(th).position==='static')th.style.position='relative';
+    const h=document.createElement('span');
+    Object.assign(h,{className:'anch-h',tabIndex:0,title:'Arrastra para cambiar el ancho · flechas ← →'});
+    h.setAttribute('role','separator');h.setAttribute('aria-orientation','vertical');
+    h.setAttribute('aria-label','Ancho de la columna '+(th.innerText.trim()||i+1));
+    h.addEventListener('pointerdown',e=>{
+      e.preventDefault();e.stopPropagation();
+      try{h.setPointerCapture(e.pointerId)}catch(_){}
+      const x0=e.clientX,w0=w[i];
+      const mover=ev=>{w[i]=Math.max(36,Math.round(w0+ev.clientX-x0));anchAplicar(t,w)};
+      const soltar=()=>{['pointermove','pointerup','pointercancel'].forEach((n,j)=>h.removeEventListener(n,j?soltar:mover));guardar()};
+      h.addEventListener('pointermove',mover);h.addEventListener('pointerup',soltar);h.addEventListener('pointercancel',soltar);
+    });
+    h.addEventListener('keydown',e=>{
+      const d={ArrowLeft:-10,ArrowRight:10}[e.key];if(!d)return;
+      e.preventDefault();w[i]=Math.max(36,w[i]+d);anchAplicar(t,w);guardar();
+    });
+    h.addEventListener('click',e=>e.stopPropagation());
+    th.appendChild(h);
+  });
+}
+function anchMarcar(){
+  const g=anchLeer();
+  anchTablas().forEach((t,n)=>{
+    const k=anchClave(t),w=g[k];
+    if(w?.length===anchCab(t).length)anchAplicar(t,w);
+    const bar=document.createElement('div');bar.className='anch-bar';
+    bar.innerHTML=ANCH.edit?`<span class="hint">Arrastra el borde derecho de cada título. También con las flechas ← →.</span>
+      <button class="btn sm" data-a="anchRest" data-id="${n}">Restablecer</button><button class="btn sm pri" data-a="anchListo">Listo</button>`
+      :`<button class="anch-btn" data-a="anchEditar" title="Ajustar el ancho de las columnas">⇔ Ancho de columnas${w?' · ajustado':''}</button>`;
+    t.parentElement.before(bar);
+    if(ANCH.edit)anchManijas(t,k);
+  });
+}
+A.anchEditar=()=>{ANCH.edit=true};
+A.anchListo=()=>{ANCH.edit=false};
+A.anchRest=t=>{const tb=anchTablas()[+t.dataset.id];if(!tb)return;const g=anchLeer();delete g[anchClave(tb)];anchGuardar(g);toast('Anchos automáticos otra vez.')};
+{const r0=render;render=function(){r0.apply(this,arguments);if(ANCH.edit&&S.modals.length)ANCH.edit=false;anchMarcar()}}

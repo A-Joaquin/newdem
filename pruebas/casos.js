@@ -862,4 +862,15 @@ FASES[6]=async()=>{
     await clic('Realizar venta');ver(capa().querySelector('[data-b$=".credito"]')?.checked,'la ventana de pago abre a crédito');
     await clic('Volver');await clic('Efectivo');await clic('Restablecer');
   });
+  await caso('V33','Ancho de columnas a gusto, guardado en este navegador',async()=>{
+    await menu('Compras','Compras');await clic('Ancho de columnas');
+    const tabla=()=>capa().querySelector('.scroll>table.tbl'),th=()=>tabla().tHead.rows[0].cells[3],w0=th().getBoundingClientRect().width;
+    const h=th().querySelector('.anch-h'),ev=(n,x)=>h.dispatchEvent(new PointerEvent(n,{bubbles:true,clientX:x,pointerId:1}));
+    ev('pointerdown',100);ev('pointermove',180);ev('pointerup',180);
+    ver(Math.round(th().getBoundingClientRect().width-w0)===80,'arrastrar el borde ensancha la columna');
+    await clic('Listo');await menu('Ventas','Ventas');await menu('Compras','Compras');
+    ver(Math.round(th().getBoundingClientRect().width-w0)===80&&!th().querySelector('.anch-h')&&/ajustado/.test(capa().innerText),'el ancho se conserva al volver y sin manijas');
+    await clic('Ancho de columnas');await clic('Restablecer');await clic('Listo');
+    ver(!tabla().classList.contains('anch-fijo')&&!Object.keys(anchLeer()).some(k=>k.startsWith('compras|')),'restablecer vuelve a los anchos automáticos');
+  });
 };
