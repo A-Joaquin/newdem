@@ -31,10 +31,10 @@ M.foto=m=>({title:'Foto del comprobante',cls:'lg',body:`<div class="cx-fver">${g
 {const f0=V.compraVer;V.compraVer=()=>{const h=f0(),c=S.compras.find(x=>x.id===S.cid);if(!c||c.estado==='ANULADA')return h;
   const sec=`<section class="sec no-print cx-fsec"><h2>Foto del documento</h2>${fotoIn('compras.'+S.compras.indexOf(c)+'.foto',c.foto,'Tomar foto del documento')}${c.foto?'':'<span class="hint">Sin foto: queda pendiente en Inicio. Sirve para comprobar lo que se registró.</span>'}</section>`;
   return h.replace('<article class="paper"',sec+'<article class="paper"')}}
-const sinFoto=()=>S.compras.filter(c=>!esSaldoAnt(c)&&c.estado==='VIGENTE'&&c.tc!=='OTRO'&&!c.foto&&c.fecha>=addD(HOY,-30));
+const sinFoto=()=>S.compras.filter(c=>c.estado==='VIGENTE'&&c.tc!=='OTRO'&&!c.foto&&c.fecha>=addD(HOY,-30));
 
 /* #12 planilla corta, #13 costo frente a la última vez y #14 copiar la última compra del proveedor */
-const ultCompra=pid=>S.compras.filter(c=>!esSaldoAnt(c)&&c.estado==='VIGENTE'&&String(c.prov)===String(pid)).sort((a,b)=>a.fecha<b.fecha?1:a.fecha>b.fecha?-1:b.id-a.id)[0];
+const ultCompra=pid=>S.compras.filter(c=>c.estado==='VIGENTE'&&String(c.prov)===String(pid)).sort((a,b)=>a.fecha<b.fecha?1:a.fecha>b.fecha?-1:b.id-a.id)[0];
 {const f0=cfProdsHTML;cfProdsHTML=function(c,k){let h=f0(c,k);
   const conD=c.lines.some(l=>num(l.desc)>0),verD=c.verDesc||conD;
   h=h.replace(/(<input class="n" inputmode="decimal" data-b="cf\.lines\.(\d+)\.costo"[^>]*>)/g,(s0,inp_,i)=>{const x=k.L.find(y=>y.i===+i);if(!x)return s0;const u=paBase(x.p.id,c.alm,c).ult;if(!(u>0&&x.cu>0))return s0;
@@ -65,7 +65,7 @@ const ivaKv=t=>{const v=ivaDe(t);return `<span>Crédito fiscal IVA 13 % <i class
 
 /* #16 pedido sugerido: lo que salió en 30/60 días (o el mínimo, si es mayor) menos lo que hay; arma la orden de compra */
 const salioDe=(pid,alm,dias)=>{const d0=addD(HOY,-dias);return r2(S.movs.filter(m=>m.pid===pid&&m.alm==alm&&['VENTA','ANU_VENTA','EDIT_VENTA','DEV_VENTA'].includes(m.tipo)&&m.fecha>d0).reduce((a,m)=>a-m.q,0))};
-const provDeProd=pid=>S.compras.filter(c=>!esSaldoAnt(c)&&c.estado==='VIGENTE'&&c.lines.some(l=>l.pid===pid)).sort((a,b)=>a.fecha<b.fecha?1:-1)[0]?.prov;
+const provDeProd=pid=>S.compras.filter(c=>c.estado==='VIGENTE'&&c.lines.some(l=>l.pid===pid)).sort((a,b)=>a.fecha<b.fecha?1:-1)[0]?.prov;
 function sugeridos(m){return S.prods.filter(p=>p.tipo==='PRODUCTO'&&p.activo).map(p=>({p,pv:provDeProd(p.id)})).filter(x=>!m.prov||String(x.pv)===String(m.prov)).map(x=>{const pa=PA(x.p.id),st=pa?.stock||0,sal=salioDe(x.p.id,S.alm,+m.dias),min=pa?.min||0;
   return{...x,pa,st,sal,min,sug:Math.max(0,Math.ceil(Math.max(sal,min)-st))}}).filter(x=>x.sal>0||x.sug>0).sort((a,b)=>b.sug-a.sug||b.sal-a.sal)}
 const pedQ=(m,x)=>m.q[x.p.id]!=null?m.q[x.p.id]:(x.sug?String(x.sug):'');

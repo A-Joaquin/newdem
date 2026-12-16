@@ -25,7 +25,6 @@ const BI={
   nota:'<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
   caja:'<path d="m3 7 9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>',
   unir:'<path d="M7 3v5c0 3 5 4 5 8v5M17 3v5c0 3-5 4-5 8"/>',
-  historial:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5M12 7v5l3 2"/>',
   seguir:'<path d="M5 12h14M13 6l6 6-6 6"/>'};
 /* el primero que calce gana; el texto llega en minúsculas, sin el «+», «✎» o «⧉» del principio */
 const BI_REG=[[/^filtros/,null],[/^(nuev|crear)/,'mas'],[/^agregar cantidad/,'sumar'],[/^(ver venta|ventas$)/,'nota'],
@@ -33,10 +32,10 @@ const BI_REG=[[/^filtros/,null],[/^(nuev|crear)/,'mas'],[/^agregar cantidad/,'su
   [/^(desactivar|activar)/,'apagar','mal'],[/^pago m/,'billetes','ok'],[/^(pagar|registrar pago)/,'pagar','ok'],[/^cobrar/,'cobrar','ok'],
   [/^(devolver|solicitar devol)/,'devolver'],[/^marcar entregada/,'camion','ok'],[/^(duplicar|copiar)/,'copiar'],[/^vender/,'carro','ok'],
   [/^marcar perdida/,'perdida','mal'],[/^estado de cuenta/,'hoja'],[/^informe/,'grafico'],[/^descargar/,'bajar'],
-  [/^cuenta/,'billetera'],[/^unir/,'unir'],[/^cargar saldo/,'historial'],[/^continuar/,'seguir']];
+  [/^cuenta/,'billetera'],[/^unir/,'unir'],[/^continuar/,'seguir']];
 const BI_SVG=(k,c)=>`<svg class="bi${c?' bi-'+c:''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BI[k]}</svg>`;
 function ponIconos(){
-  for(const b of document.querySelectorAll('#view :is(.tbar,.ph .acts,.p2-cab) .btn')){
+  for(const b of document.querySelectorAll('#view :is(.tbar,.ph .acts) .btn')){
     if(b.querySelector('svg'))continue;
     const t=b.textContent.trim().replace(/^[+✎⧉]\s*/,'').toLowerCase(),r=BI_REG.find(([re])=>re.test(t));
     if(!r||!r[1])continue;

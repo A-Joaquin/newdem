@@ -71,7 +71,7 @@ function pendientes(){
 /* ---------- 3) mercadería que entró: compras vigentes e inventario inicial, en unidad base y Bs ---------- */
 function entradasC(alm,cat){
   const R=[],ok=pid=>!cat||String(P(pid)?.categ)===String(cat);
-  S.compras.filter(c=>!esSaldoAnt(c)&&c.estado==='VIGENTE'&&c.alm==alm).forEach(c=>c.lines.forEach(l=>{if(ok(l.pid))R.push({pid:l.pid,f:c.fecha,q:l.qb,bs:l.qb*l.neto,doc:c.num,cid:c.id})}));
+  S.compras.filter(c=>c.estado==='VIGENTE'&&c.alm==alm).forEach(c=>c.lines.forEach(l=>{if(ok(l.pid))R.push({pid:l.pid,f:c.fecha,q:l.qb,bs:l.qb*l.neto,doc:c.num,cid:c.id})}));
   S.movs.filter(m=>m.tipo==='INV_INICIAL'&&m.alm==alm).forEach(m=>{if(ok(m.pid))R.push({pid:m.pid,f:m.fecha,q:m.q,bs:m.q*m.costo,doc:m.doc})});
   return R;
 }

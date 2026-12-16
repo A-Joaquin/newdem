@@ -100,18 +100,18 @@ A.cdTodos=()=>{S.cd.csel=null};
 /* ---------- agregar pago (una compra): el formulario de SIESAM, más el comprobante; al guardar se ve el recibo ---------- */
 const cqRow=(l,ctl,o={})=>`<div class="cq-fr${o.err?' bad':''}"><span>${l}${o.req?' <i class="cq-rq" aria-hidden="true">*</i>':''}</span><div>${ctl}${o.err?`<span class="cq-err" role="alert">${esc(o.err)}</span>`:''}${o.hint?`<span class="hint">${o.hint}</span>`:''}</div></div>`;
 M.pagar=m=>{const i=S.modals.indexOf(m),c=S.compras.find(x=>x.id===m.cid),d=m.d,b=k=>`modals.${i}.d.${k}`,q=c.cuotas.find(x=>String(x.n)===d.cuota),pend=c.cuotas.filter(x=>x.estado==='PENDIENTE');
-  return{title:(m.v2?'Registrar pago · ':'Agregar pago · ')+c.num,cls:'sm',body:`<p class="hint" style="margin-bottom:10px">${esc(PV(c.prov)?.n)} · ${esc(docTxt(c))} · del ${fd(c.fecha)}</p><div class="cq-form">
-    ${cqRow(m.v2?'Fecha del pago':'Fecha de emisión',`<input type="date" data-b="${b('fecha')}" value="${esc(d.fecha)}" max="${HOY}">`)}
+  return{title:'Agregar pago · '+c.num,cls:'sm',body:`<p class="hint" style="margin-bottom:10px">${esc(PV(c.prov)?.n)} · ${esc(docTxt(c))} · del ${fd(c.fecha)}</p><div class="cq-form">
+    ${cqRow('Fecha de emisión',`<input type="date" data-b="${b('fecha')}" value="${esc(d.fecha)}" max="${HOY}">`)}
     ${cqRow('Número de recibo',`<input class="cq-ro" value="R-${pad(S.seq.pago+1)}" readonly aria-label="Número de recibo, automático">`)}
-    ${pend.length?cqRow('Cuota',`<select data-b="${b('cuota')}" data-on="cuota">${opts(pend.map(x=>[x.n,'Cuota '+x.n+' · vence '+fd(x.fecha)+(m.v2?' · debe ':' · saldo ')+fm(x.saldo)]),d.cuota)}</select>`):''}
+    ${pend.length?cqRow('Cuota',`<select data-b="${b('cuota')}" data-on="cuota">${opts(pend.map(x=>[x.n,'Cuota '+x.n+' · vence '+fd(x.fecha)+' · saldo '+fm(x.saldo)]),d.cuota)}</select>`):''}
     ${cqRow('Método de pago',`<select data-b="${b('met')}">${opts(Object.entries(MP),d.met)}</select>`)}
-    ${cqRow(m.v2?'N.º de transferencia o cheque':'Comprobante de pago',`<input data-b="${b('ref')}" value="${esc(d.ref||'')}" placeholder="N° de cheque, transferencia o QR">`,{hint:'Opcional'})}
+    ${cqRow('Comprobante de pago',`<input data-b="${b('ref')}" value="${esc(d.ref||'')}" placeholder="N° de cheque, transferencia o QR">`,{hint:'Opcional'})}
     ${cqRow('Foto del comprobante',fotoIn(b('foto'),d.foto),{hint:'Opcional · la foto de la transferencia, del QR o del cheque'})}
     ${cqRow('Monto',`<input id="pg-m" class="num" inputmode="decimal" data-b="${b('monto')}" value="${esc(d.monto)}">`,{req:1,err:m.err})}
-    ${cqRow(m.v2?'Debe':'Saldo',`<input class="cq-ro num" value="Bs ${fm(q?q.saldo:c.saldo)}" readonly aria-label="${m.v2?'Debe':'Saldo'}">`,{hint:q&&pend.length>1?'De esta cuota · toda la compra debe Bs '+fm(c.saldo):''})}</div>`,
-  foot:`<button class="btn" data-a="close">Cerrar</button><button class="btn pri" data-a="pagarSave">${m.v2?'Registrar pago':'Guardar'}</button>`}};
+    ${cqRow('Saldo',`<input class="cq-ro num" value="Bs ${fm(q?q.saldo:c.saldo)}" readonly aria-label="Saldo">`,{hint:q&&pend.length>1?'De esta cuota · toda la compra debe Bs '+fm(c.saldo):''})}</div>`,
+  foot:'<button class="btn" data-a="close">Cerrar</button><button class="btn pri" data-a="pagarSave">Guardar</button>'}};
 {const f0=A.pagarSave;A.pagarSave=()=>{const m=S.modals[S.modals.length-1],n0=S.pagos.length;
-  if(!m.d.fecha||m.d.fecha>HOY){m.err=m.v2?'Revisa la fecha del pago. No puede ser posterior a hoy.':'Revisa la fecha de emisión: no puede ser de un día que todavía no llega.';return}
+  if(!m.d.fecha||m.d.fecha>HOY){m.err='Revisa la fecha de emisión: no puede ser de un día que todavía no llega.';return}
   f0();if(S.pagos.length===n0)return;const p=S.pagos[S.pagos.length-1];if(m.d.ref?.trim())p.ref=m.d.ref.trim();if(m.d.foto)p.foto=m.d.foto;
   S.modals.push({type:'pdf',k:'rec',n:p.num})}}
 
@@ -122,20 +122,20 @@ function reparto(pid,monto){const I=[];
   let r=r2(Math.max(0,monto));I.forEach(x=>{x.p=r2(Math.min(r,x.s));r=r2(r-x.p);x.queda=r2(x.s-x.p)});
   return{I,deuda:r2(I.reduce((a,x)=>a+x.s,0)),venc:r2(I.filter(x=>x.f<HOY).reduce((a,x)=>a+x.s,0)),resto:r}}
 A.pgProvOpen=t=>{const pid=+t.dataset.id;if(!pid)return;if(reparto(pid,0).deuda<=.001){toast('No se le debe nada a '+PV(pid).n+'.');return}
-  S.modals.push({type:'pgprov',v2:S.view==='cxp2',pid,monto:'',met:'EFECTIVO',fecha:HOY,ref:'',err:''});S.focus='#pp-m'};
+  S.modals.push({type:'pgprov',pid,monto:'',met:'EFECTIVO',fecha:HOY,ref:'',err:''});S.focus='#pp-m'};
 A.pgMonto=t=>{const m=S.modals[S.modals.length-1];m.monto=inpm(+t.dataset.v);m.err=''};
 M.pgprov=m=>{const i=S.modals.indexOf(m),pv=PV(m.pid),v=r2(num(m.monto)),R=reparto(m.pid,v),b=k=>`modals.${i}.${k}`,pag=r2(v-R.resto),nC=new Set(R.I.map(x=>x.c.id)).size;
-  const rows=R.I.map(x=>`<tr class="${x.p>0?'':'cq-0'}"><td><b>${x.c.num}</b></td><td>${esc(docTxt(x.c))}</td><td>${x.q?x.q.n+(x.c.cuotas.length>1?'/'+x.c.cuotas.length:''):'—'}</td><td class="${x.f<HOY?'cq-vx':''}">${fd(x.f)}</td><td class="r">${fm(x.s)}</td><td class="r">${x.p>0?'<b>'+fm(x.p)+'</b>':'—'}</td><td class="r">${x.p>0&&x.queda<=.001?`<span class="ch up">${m.v2?'Pagada':'pagada'}</span>`:fm(x.queda)}</td></tr>`).join('');
+  const rows=R.I.map(x=>`<tr class="${x.p>0?'':'cq-0'}"><td><b>${x.c.num}</b></td><td>${esc(docTxt(x.c))}</td><td>${x.q?x.q.n+(x.c.cuotas.length>1?'/'+x.c.cuotas.length:''):'—'}</td><td class="${x.f<HOY?'cq-vx':''}">${fd(x.f)}</td><td class="r">${fm(x.s)}</td><td class="r">${x.p>0?'<b>'+fm(x.p)+'</b>':'—'}</td><td class="r">${x.p>0&&x.queda<=.001?'<span class="ch up">pagada</span>':fm(x.queda)}</td></tr>`).join('');
   const quick=[R.venc>.001&&Math.abs(R.venc-R.deuda)>.001?`<button class="btn sm" data-a="pgMonto" data-v="${R.venc}">Lo vencido · Bs ${fm(R.venc)}</button>`:'',`<button class="btn sm" data-a="pgMonto" data-v="${R.deuda}">Todo · Bs ${fm(R.deuda)}</button>`].join('');
-  return{title:(m.v2?'Pagar a ':'Pago múltiple · ')+pv.n,body:`<p style="margin-bottom:12px">${m.v2?'Escribe cuánto pagas; se descuenta primero de lo que vence antes. Abajo ves cómo queda cada compra.':`Un solo pago para varias compras de <b>${esc(pv.n)}</b>. Escribe el monto y se reparte solo: primero lo que vence antes. Abajo ves cómo queda cada compra antes de guardar.`}</p>
-  <div class="cq-form">${cqRow(m.v2?'Fecha del pago':'Fecha de emisión',`<input type="date" data-b="${b('fecha')}" value="${esc(m.fecha)}" max="${HOY}">`)}${cqRow('Número de recibo',`<input class="cq-ro" value="R-${pad(S.seq.pago+1)}" readonly aria-label="Número de recibo, automático">`)}${cqRow('Método de pago',`<select data-b="${b('met')}">${opts(Object.entries(MP),m.met)}</select>`)}${cqRow(m.v2?'N.º de transferencia o cheque':'Comprobante de pago',`<input data-b="${b('ref')}" value="${esc(m.ref)}" placeholder="N° de cheque, transferencia o QR">`,{hint:'Opcional'})}${cqRow('Foto del comprobante',fotoIn(b('foto'),m.foto),{hint:'Opcional'})}${cqRow('Monto',`<input id="pp-m" class="num" inputmode="decimal" data-b="${b('monto')}" value="${esc(m.monto)}" placeholder="0,00"><span class="cq-quick">${quick}</span>`,{req:1,err:m.err||(v>R.deuda+.001?'Es más de lo que se debe (Bs '+fm(R.deuda)+').':'')})}${cqRow(m.v2?'Debe':'Saldo',`<input class="cq-ro num" value="Bs ${fm(R.deuda)}" readonly aria-label="${m.v2?'Debe en total':'Saldo total'}">`,{hint:`${nC} compra${nC===1?'':'s'} ${m.v2?(nC===1?'pendiente':'pendientes'):'con saldo'}${R.venc>.001?' · vencido Bs '+fm(R.venc):''}`})}</div>
+  return{title:'Pago múltiple · '+pv.n,body:`<p style="margin-bottom:12px">Un solo pago para varias compras de <b>${esc(pv.n)}</b>. Escribe el monto y se reparte solo: primero lo que vence antes. Abajo ves cómo queda cada compra antes de guardar.</p>
+  <div class="cq-form">${cqRow('Fecha de emisión',`<input type="date" data-b="${b('fecha')}" value="${esc(m.fecha)}" max="${HOY}">`)}${cqRow('Número de recibo',`<input class="cq-ro" value="R-${pad(S.seq.pago+1)}" readonly aria-label="Número de recibo, automático">`)}${cqRow('Método de pago',`<select data-b="${b('met')}">${opts(Object.entries(MP),m.met)}</select>`)}${cqRow('Comprobante de pago',`<input data-b="${b('ref')}" value="${esc(m.ref)}" placeholder="N° de cheque, transferencia o QR">`,{hint:'Opcional'})}${cqRow('Foto del comprobante',fotoIn(b('foto'),m.foto),{hint:'Opcional'})}${cqRow('Monto',`<input id="pp-m" class="num" inputmode="decimal" data-b="${b('monto')}" value="${esc(m.monto)}" placeholder="0,00"><span class="cq-quick">${quick}</span>`,{req:1,err:m.err||(v>R.deuda+.001?'Es más de lo que se debe (Bs '+fm(R.deuda)+').':'')})}${cqRow('Saldo',`<input class="cq-ro num" value="Bs ${fm(R.deuda)}" readonly aria-label="Saldo total">`,{hint:`${nC} compra${nC===1?'':'s'} con saldo${R.venc>.001?' · vencido Bs '+fm(R.venc):''}`})}</div>
   <h3 class="cq-h3">Así se reparte</h3>
-  <div class="scroll"><table class="tbl${m.v2?' stack p2-reparto':''}"><thead><tr><th>N° compra</th><th>Documento</th><th>Cuota</th><th>Vence</th><th class="r">${m.v2?'Debe':'Saldo anterior'}</th><th class="r">${m.v2?'Pagas':'A cuenta'}</th><th class="r">${m.v2?'Queda':'Saldo actual'}</th></tr></thead><tbody>${rows}</tbody>
+  <div class="scroll"><table class="tbl"><thead><tr><th>N° compra</th><th>Documento</th><th>Cuota</th><th>Vence</th><th class="r">Saldo anterior</th><th class="r">A cuenta</th><th class="r">Saldo actual</th></tr></thead><tbody>${rows}</tbody>
   <tfoot><tr><td colspan="4">Total</td><td class="r">${fm(R.deuda)}</td><td class="r"><b>${fm(pag)}</b></td><td class="r">${fm(r2(R.deuda-pag))}</td></tr></tfoot></table></div>`,
-  foot:`<button class="btn" data-a="close">Cerrar</button><button class="btn pri" data-a="pgProvDo">${m.v2?'Registrar pago'+(pag>0?' de Bs '+fm(pag):''):pag>0?'Guardar pago de Bs '+fm(pag):'Guardar'}</button>`}};
+  foot:`<button class="btn" data-a="close">Cerrar</button><button class="btn pri" data-a="pgProvDo">${pag>0?'Guardar pago de Bs '+fm(pag):'Guardar'}</button>`}};
 A.pgProvDo=()=>{const m=S.modals[S.modals.length-1],v=r2(num(m.monto)),R=reparto(m.pid,v),ref=m.ref.trim();
   if(v<=0){m.err='Escribe el monto.';S.focus='#pp-m';return}if(v>R.deuda+.001){m.err='Es más de lo que se debe (Bs '+fm(R.deuda)+').';return}
-  if(!m.fecha||m.fecha>HOY){m.err=m.v2?'Revisa la fecha del pago.':'Revisa la fecha de emisión.';return}
+  if(!m.fecha||m.fecha>HOY){m.err='Revisa la fecha de emisión.';return}
   const first=S.seq.pago+1,rn='R-'+pad(first);
   R.I.filter(x=>x.p>0).forEach(x=>{const p=pagar(x.c,x.p,m.met,x.q?x.q.n:null,m.fecha,(x.q?'Cuota '+x.q.n:'Pago')+' · pago múltiple');p.num=rn;p.mult=1;if(ref)p.ref=ref;if(m.foto)p.foto=m.foto});
   S.seq.pago=first;S.modals.pop();S.modals.push({type:'pdf',k:'rec',n:rn});
@@ -189,14 +189,14 @@ const letrasBs=v=>enLetras(v).replace(/ Bolivianos$/,'').split(' ').map(w=>w==='
 /* piezas comunes: cabecera con logo y datos de la empresa a la izquierda, datos del documento a la derecha */
 const pdfHd=(sub,der)=>`<header class="pd-hd"><div class="pd-logo">${LOGO}<div><b>RIEGO · GESTIÓN</b><i>SISTEMAS DE RIEGO</i></div></div><div class="pd-emp"><b class="pd-en">${EMP.n}</b>${sub?`<b>${sub}</b>`:''}<span><b>Dirección:</b> ${EMP.dir}</span><span><b>NIT:</b> ${EMP.nit}</span><span><b>Celular:</b> ${EMP.cel}</span><b>${EMP.ciu}</b></div><div class="pd-der">${der}</div></header>`;
 const docN=c=>c.nc||(c.sinNum?'s/n':c.faltaDoc?'pendiente':'');
-const nVenta=c=>c.tc==='FACTURA'?'':esSaldoAnt(c)?'Saldo anterior':(c.tc==='NOTA_VENTA'?'':TC[c.tc]+' ')+docN(c);
+const nVenta=c=>c.tc==='FACTURA'?'':(c.tc==='NOTA_VENTA'?'':TC[c.tc]+' ')+docN(c);
 const nFact=c=>c.tc==='FACTURA'?docN(c):'';
 const ultQ=c=>(c.cuotas||[]).map(x=>x.fecha).sort().pop();
 const sumF=(C,f)=>fm(C.reduce((a,c)=>a+(+f(c)||0),0));
 const subDe=c=>c.sub!=null?c.sub:r2(c.total+(+c.desc||0));
 /* «histórico»: debajo de cada compra, sus pagos con fecha, recibo, usuario, método, comprobante y saldos (como el Inf. histórico de SIESAM) */
 const pgBloque=(c,ncol)=>{const P_=S.pagos.filter(p=>p.compra===c.id&&p.estado==='VIGENTE').sort(ordRec);if(!P_.length)return '';
-  return `<tr class="pd-sh"><td class="pd-lb" rowspan="${P_.length+1}" colspan="${ncol-8}">${esc((TC[c.tc]||'Saldo anterior').toUpperCase())} - ${esc(docN(c)||c.num)}</td><th>FECHA</th><th>RECIBO</th><th>USUARIO/CAJERO</th><th>M. PAGO</th><th>CBTE.</th><th>SALDO ANT.</th><th>PAGADO</th><th>SALDO ACT.</th></tr>${P_.map(p=>`<tr class="pd-pg"><td>${fd(p.fecha)}${p.hora?' '+p.hora:''}</td><td>${p.num}</td><td>${esc(p.por||'—')}</td><td>${MP[p.met].toUpperCase()}</td><td>${esc(p.ref||'')}</td><td class="n">${fm(antDe(p))}</td><td class="n">${fm(p.monto)}</td><td class="n">${fm(r2(antDe(p)-p.monto))}</td></tr>`).join('')}`};
+  return `<tr class="pd-sh"><td class="pd-lb" rowspan="${P_.length+1}" colspan="${ncol-8}">${esc(TC[c.tc].toUpperCase())} - ${esc(docN(c)||c.num)}</td><th>FECHA</th><th>RECIBO</th><th>USUARIO/CAJERO</th><th>M. PAGO</th><th>CBTE.</th><th>SALDO ANT.</th><th>PAGADO</th><th>SALDO ACT.</th></tr>${P_.map(p=>`<tr class="pd-pg"><td>${fd(p.fecha)}${p.hora?' '+p.hora:''}</td><td>${p.num}</td><td>${esc(p.por||'—')}</td><td>${MP[p.met].toUpperCase()}</td><td>${esc(p.ref||'')}</td><td class="n">${fm(antDe(p))}</td><td class="n">${fm(p.monto)}</td><td class="n">${fm(r2(antDe(p)-p.monto))}</td></tr>`).join('')}`};
 const conPagos=(i,m,l)=>`<label class="chk pv-chk"><input type="checkbox" data-b="modals.${i}.det" ${m.det?'checked':''}> ${l}</label>`;
 
 /* recibo de pago: N°, método, fechas y usuario; proveedor; una fila por compra (saldo anterior · a cuenta · saldo actual); datos del pago; «Son:» */

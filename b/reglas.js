@@ -3,8 +3,6 @@
 /* ---------- reglas del modelo ---------- */
 const P=id=>S.prods.find(p=>p.id==id);
 const PV=id=>S.provs.find(p=>p.id==id);
-/* Los saldos anteriores comparten cuotas y pagos, pero no son compras de mercadería. */
-const esSaldoAnt=c=>c?.ini===true;
 const K=(pid,alm)=>pid+'-'+alm;
 const PA=(pid,alm=S.alm)=>S.pa[K(pid,alm)];
 const almN=id=>S.alms.find(a=>a.id==id)?.n||'—';
@@ -12,7 +10,7 @@ const nmOf=(arr,id)=>arr.find(x=>x.id==id)?.n||'—';
 const uab=id=>S.unis.find(u=>u.id==id)?.ab||'u';
 const ANON=()=>S.provs.find(p=>p.anon);
 const actOpts=(k,sel,ph)=>opts(S[k].filter(x=>x.activo||String(x.id)===String(sel)).map(x=>[x.id,x.n]),sel,ph);
-const provsDe=pid=>{const s=new Set();S.compras.forEach(c=>{if(!esSaldoAnt(c)&&c.estado==='VIGENTE'&&c.lines.some(l=>l.pid===pid))s.add(+c.prov)});S.movs.forEach(m=>{if(m.pid===pid&&m.tipo==='INV_INICIAL'&&m.prov)s.add(+m.prov)});return[...s].map(PV).filter(Boolean)};
+const provsDe=pid=>{const s=new Set();S.compras.forEach(c=>{if(c.estado==='VIGENTE'&&c.lines.some(l=>l.pid===pid))s.add(+c.prov)});S.movs.forEach(m=>{if(m.pid===pid&&m.tipo==='INV_INICIAL'&&m.prov)s.add(+m.prov)});return[...s].map(PV).filter(Boolean)};
 const prodsAnon=()=>S.prods.filter(p=>S.movs.some(m=>m.pid===p.id&&m.tipo==='INV_INICIAL'&&PV(m.prov)?.anon));
 const lineRec=x=>({pid:x.p.id,pres:x.l.pres,q:x.q,fac:x.fac,qb:x.qb,costo:x.co,desc:num(x.l.desc),dm:x.l.dm||'BS',dpu:x.dpu,dl:x.dl,sub:x.sub,neto:x.neto,lote:x.l.lote,venc:x.l.venc});
 const dirtyFor=p=>{if(p.startsWith('of.')&&S.of)S.of.dirty=true;if(p.startsWith('cf.')&&S.cf)S.cf.dirty=true;if(p.startsWith('pf.')&&S.pf)S.pf.dirty=true;if(p.startsWith('lg.')&&S.lg)S.lg.dirty=true};

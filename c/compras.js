@@ -25,15 +25,14 @@ V.compras=()=>{
   const g=S.cl||(S.cl={per:'TODO',dia:HOY,mes:HOY.slice(0,7),desde:HOY.slice(0,8)+'01',hasta:HOY,q:'',prov:'',pago:'',tc:'',det:'1',pg:1}),tab=S.ctab||'reg',dueno=S.rol==='DUENO';
   const est={reg:'VIGENTE',prep:'BORRADOR',anu:'ANULADA'}[tab],q=norm(g.q),mes=HOY.slice(0,7);
   const enPer=f=>g.per==='TODO'||(g.per==='HOY'?f===HOY:g.per==='SEM'?f>=addD(HOY,-6)&&f<=HOY:g.per==='MES'?f.slice(0,7)===mes:g.per==='MESA'?f.slice(0,7)===mesAdd(mes,-1):g.per==='MESX'?f.slice(0,7)===(g.mes||mes):g.per==='RANGO'?f>=clDesde(g)&&f<=clHasta(g):f===g.dia);
-  const compras=S.compras.filter(c=>!esSaldoAnt(c));
-  const L=compras.filter(c=>c.estado===est&&enPer(clFecha(c))
+  const L=S.compras.filter(c=>c.estado===est&&enPer(clFecha(c))
     &&(!g.prov||String(c.prov)===g.prov)&&(!g.tc||c.tc===g.tc)
     &&(!g.pago||(g.pago==='CONT'?c.cond==='CONTADO':g.pago==='CRED'?c.cond==='CREDITO':g.pago==='DEBE'?c.saldo>.001:clEst(c)[0]==='down'))
     &&(!q||norm([c.num,c.nc,TC[c.tc],PV(c.prov)?.n,c.obs,...c.lines.map(l=>P(l.pid)?.n)].join(' ')).includes(q)))
     .sort((a,b)=>clFecha(a)<clFecha(b)?1:clFecha(a)>clFecha(b)?-1:b.id-a.id);
   const pages=Math.max(1,Math.ceil(L.length/CL_PG)),pg=Math.min(g.pg||1,pages),VL=L.slice((pg-1)*CL_PG,pg*CL_PG);
-  const sel=compras.find(c=>c.id===S.csel&&c.estado===est),vig=sel&&sel.estado==='VIGENTE',det=g.det==='1';
-  const n=k=>compras.filter(c=>c.estado===k).length;
+  const sel=S.compras.find(c=>c.id===S.csel&&c.estado===est),vig=sel&&sel.estado==='VIGENTE',det=g.det==='1';
+  const n=k=>S.compras.filter(c=>c.estado===k).length;
 
   const tabs=`<div class="tabs">${[['reg','Registradas',n('VIGENTE')],['prep','En preparación',n('BORRADOR')],['anu','Anuladas',n('ANULADA')]].map(([k,l,c])=>`<button class="${tab===k?'on':''}" data-a="clTab" data-v="${k}">${l} (${c})</button>`).join('')}</div>`;
   const id=sel?sel.id:'',dis=x=>x?'':' disabled';
