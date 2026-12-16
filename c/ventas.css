@@ -82,3 +82,5 @@
   .v-tab :is(input,select):not(.v-nota){min-height:40px;height:40px;font-size:16px}
 }
 @media(min-width:601px){.v-tab td.r b{display:inline-block;line-height:32px}}
+.v-filtros>input[type=search]{flex:1 1 260px;width:auto}
+.v-filtros>select{flex:0 1 210px;width:auto}

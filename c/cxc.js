@@ -127,15 +127,18 @@ V.cxc=()=>{
   const g=crFiltros(),c=vCliente(g.id);
   if(c)return crDetalle(crCuenta(c),g);
   const pagos=g.tab==='pagos';
-  return `<div class="ph"><h1>Cuentas por cobrar</h1>${vBoton('crInforme','Informe de deudores')}</div>
+  return `<div class="ph"><h1>Cuentas por cobrar</h1><div class="acts">${vBoton('crExcel','Descargar Excel')}${vBoton('crInforme','Informe de deudores')}</div></div>
     <div class="tabs">${[['cuentas','Cuentas por cobrar'],['pagos','Pagos']].map(([k,n])=>`<button class="${g.tab===k?'on':''}" data-a="crTab" data-id="${k}">${n}</button>`).join('')}</div>
     <div class="bar">${vCampo('cr.q',g.q,'type="search" placeholder="Cliente, NIT o celular"')}
     ${pagos?F('Desde',vCampo('cr.desde',g.desde,'type="date"'))+F('Hasta',vCampo('cr.hasta',g.hasta,'type="date"')):
     `<label class="chk"><input type="checkbox" data-b="cr.todos" ${g.todos?'checked':''}> Incluir clientes sin saldo</label>`}</div>
     ${pagos?crPagos(g):crLista(g)}`;
 };
+const crFiltradas=g=>crCuentas().filter(x=>(g.todos||x.saldo)&&norm(crIdentidad(x.c)).includes(norm(g.q)));
+A.crExcel=()=>vCsv('cuentas-por-cobrar',['Cliente','Celular','NIT/CI','Saldo','Vencido','Días de mora','Último cobro','Límite'],
+  crFiltradas(crFiltros()).map(x=>[x.c.n,x.c.cel,x.c.nit,vNum(x.saldo),vNum(x.vencido),x.dias,x.ultimo||'',vNum(vLimite(x.c))]));
 function crLista(g){
-  const L=crCuentas().filter(x=>(g.todos||x.saldo)&&norm(crIdentidad(x.c)).includes(norm(g.q)));
+  const L=crFiltradas(g);
   return `<div class="cq-res">Saldo <b>Bs ${fm(crSuma(L))}</b><span class="cq-vx">Vencido <b>Bs ${fm(crSuma(L,'vencido'))}</b></span></div>`+
     crTabla(['Cliente','Saldo Bs','Vencido Bs','Días de mora','Último cobro','Límite Bs','Acciones'],L.map(x=>`<tr>
       <td><button class="lnk" data-a="crDetalle" data-id="${x.c.id}">${esc(x.c.n)}</button><br>${esc(x.c.cel)}</td>
@@ -165,8 +168,9 @@ function crDetalle(x,g){
   const L=x.pagos.filter(p=>!g.venta||p.reparto.some(l=>l.id==g.venta));
   return `<div class="ph"><div><h1>${esc(x.c.n)}</h1>${esc(x.c.cel)} · ${crResumen(x.c,x)}</div>
     ${vBoton('crTab','Volver a cuentas','cuentas')}${crAcciones(x)}</div>
-    <div class="cq-2"><section class="cq-pn"><h2>Transacciones</h2>
-    ${crTabla(['Venta','Vence','Saldo Bs','Acciones'],x.deudas.map(v=>`<tr><td>${v.inicial?v.num:vBoton('vVer',v.num,v.id)}<br>${fd(v.fecha)} · Bs ${fm(v.total)}</td>
+    <div class="cq-2"><section class="cq-pn"><div class="v-flex"><h2>Transacciones</h2>
+    <label class="chk"><input type="checkbox" data-b="cr.conSaldo" ${g.conSaldo?'checked':''}> Solo con saldo</label></div>
+    ${crTabla(['Venta','Vence','Saldo Bs','Acciones'],x.deudas.filter(v=>!g.conSaldo||v.saldo).map(v=>`<tr><td>${v.inicial?v.num:vBoton('vVer',v.num,v.id)}<br>${fd(v.fecha)} · Bs ${fm(v.total)}</td>
       <td>${fd(v.venc)}${crMora(v)?`<br><span class="cq-vx">${sN(crMora(v),'día')} de mora</span>`:''}</td><td>${fm(v.saldo)}</td>
       <td>${v.saldo?crBotonVenta(x.c,v):''} ${vBoton('crFiltrar','Ver pagos',v.id,g.venta==v.id?'pri':'')}</td></tr>`))}</section>
     <section class="cq-pn"><h2>Pagos ${g.venta?vBoton('crFiltrar','Ver todos'):''}</h2>${crTablaPagos(L,false)}</section></div>`;

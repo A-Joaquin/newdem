@@ -72,7 +72,7 @@ V.clientes=()=>{
     <div class="bar">${vCampo('vCliQ',S.vCliQ,'type="search" placeholder="Nombre, documento o celular"')}</div>
     <div class="scroll"><table class="tbl stack"><thead><tr><th>Nombre</th><th>Documento</th><th>Razón social</th><th>Celular / teléfono</th><th>Dirección y correo</th><th>Crédito</th><th>Acciones</th></tr></thead>
     <tbody>${crAgrupar(L).map(x=>{const c=x.c;return `<tr><td><b>${esc(c.n)}</b></td><td>${c.nit?esc(c.tipo+' '+c.nit):'—'}</td><td>${esc(c.razon)}</td><td>${esc([c.cel,c.tel].filter(Boolean).join(' · '))}</td><td>${esc(c.dir)}<br>${esc(c.correo)}</td><td>${crResumen(c,x)}</td>
-      <td><div class="bar">${vBoton('vFicha','Editar',c.id)}${vBoton('crDetalle','Cuenta',c.id)}
+      <td><div class="bar">${vBoton('vFicha','Editar',c.id)}${vBoton('vDeCliente','Ventas',c.id)}${vBoton('crDetalle','Cuenta',c.id)}
       ${x.saldo?vBoton('crCobrar','Cobrar',c.id,'pri'):''}${vDueno()&&S.clientes.length>1?vBoton('crUnir','Unir',c.id):''}</div></td></tr>`}).join('')||'<tr><td colspan="7" class="empty">Sin clientes para mostrar.</td></tr>'}</tbody></table></div>`;
 };
 A.vFicha=t=>S.modals.push({type:'vFicha',rapida:S.view==='venta',d:clone(vCliente(t.dataset.id)||{tipo:S.view==='venta'?'NIT/CI':'CI'})});
@@ -360,6 +360,7 @@ function vValidar(f,k){
   if(!['DUENO','VENDEDOR'].includes(S.rol)||S.alm!==f.alm||!vDueno()&&f.vendedor!==vUsuario())return 'Revisa el usuario y el almacén.';
   if(f.edit&&(!vEdita(v)||v.hist.length!==f.version))return 'La venta cambió o ya no puedes editarla. Abre la lista de ventas.';
   if(f.origen&&!cotActual(f.origen,f.version))return 'La cotización cambió o ya está cerrada. Revisa la lista.';
+  if(f.origen&&cotEstado(cotDe(f.origen))==='Vencida')return 'La cotización venció. Edítala para renovarla.';
   if(f.pendiente&&(!vFecha(f.entrega)||f.entrega<(v?.fecha||HOY)))return 'Indica una fecha de entrega desde la fecha de venta.';
   if(k.error)return k.error;
   if(f.cliente&&!vCliente(f.cliente))return 'Selecciona de nuevo el cliente.';
@@ -552,19 +553,68 @@ function vFila(v){
     <td>${esc(vNombre(v.usuario))}</td><td>${esc(vNombre(v.vendedor))}</td><td>${v.factura?'Sí · '+(esc(v.nf)||'Falta N.º'):'No'}</td>
     <td class="r"><b>${fm(v.total)}</b></td><td><div class="bar">${vBoton('vVer','Ver',v.id)}${devAccion(v)}${!an&&v.saldo?vBoton('crVenta','Cobrar',v.id,'pri'):''}${vEdita(v)?vBoton('vEditar','Editar',v.id,'edit'):''}${vAnula(v)?vBoton('vAnular','Anular',v.id,'danger'):''}</div></td></tr>`;
 }
-V.ventas=()=>{
-  const g=S.vLista||(S.vLista={q:'',per:'Todo',desde:HOY,hasta:HOY,mes:HOY.slice(0,7)});
+const vListaNueva=(x={})=>({q:'',per:'Todo',desde:HOY,hasta:HOY,mes:HOY.slice(0,7),vendedor:'',cliente:'',...x});
+function vFiltradas(g){
   const fecha=d=>g.per==='Todo'||(g.per==='Mes'?d.startsWith(g.mes):g.per==='Fecha'?d===g.desde:d>=g.desde&&d<=g.hasta);
-  const L=S.ventas.filter(v=>(!g.pendientes||v.entrega&&v.estado==='VIGENTE')&&fecha(v.fecha)&&(!g.falta||v.factura&&!v.nf&&v.estado==='VIGENTE')&&
+  return S.ventas.filter(v=>(!g.pendientes||v.entrega&&v.estado==='VIGENTE')&&fecha(v.fecha)&&(!g.falta||v.factura&&!v.nf&&v.estado==='VIGENTE')&&
+    (!g.vendedor||v.vendedor===g.vendedor)&&(!g.cliente||v.cliente==g.cliente)&&
     norm([v.num,v.nombre,v.nit,v.nf,vNombre(v.vendedor),almN(v.alm),...v.lines.map(l=>l.n)].join(' ')).includes(norm(g.q)))
     .sort((a,b)=>b.fecha.localeCompare(a.fecha)||b.id-a.id);
+}
+/* Como «Ventas Generales» y «Util. Bruta» de SIESAM: sin anuladas y descontando devoluciones.
+   La utilidad se calcula sin el recargo con factura y con el costo guardado al vender. */
+const vDevuelto=v=>crSuma(v.devols||[],'total');
+function vUtil(v){
+  const k=v.total?(v.total-v.recargo)/v.total:0;
+  let ing=v.total*k,costo=v.lines.reduce((s,l)=>s+(l.costo||0)*l.q,0);
+  for(const d of v.devols||[])for(const x of d.lines){ing-=x.monto*k;costo-=(v.lines[x.i].costo||0)*x.q}
+  return {ing:r2(ing),costo:r2(costo),util:r2(ing-costo)};
+}
+function vResumenVentas(L){
+  const V=L.filter(v=>v.estado==='VIGENTE');
+  if(!V.length)return '';
+  const suma=f=>r2(V.reduce((s,v)=>s+(+f(v)||0),0)),dev=suma(vDevuelto),cred=suma(v=>v.credito);
+  const met=Object.entries(vMetodos).map(([k,t])=>[t,suma(v=>v.pagos[k]?.monto)]).filter(([,n])=>n);
+  const u=V.map(vUtil),ing=crSuma(u,'ing'),util=crSuma(u,'util');
+  const bruto=suma(v=>v.total),al=[...met.map(([t,n])=>t+' Bs '+fm(n)),cred&&'Crédito Bs '+fm(cred)].filter(Boolean);
+  return `<div class="cq-res"><b>${sN(V.length,'venta')} · Neto Bs ${fm(r2(bruto-dev))}</b>
+    ${dev?`<span>Vendido Bs ${fm(bruto)}</span><span>Devoluciones −Bs ${fm(dev)}</span>`:''}
+    <span>Al vender · ${al.join(' · ')}</span>
+    ${vCostoVisible()?`<span>Utilidad bruta <b>Bs ${fm(util)}</b>${ing?' · '+fm(r2(100*util/ing))+' % de lo vendido sin impuesto':''}</span>`:''}</div>`;
+}
+const vNum=n=>(+n||0).toFixed(2).replace('.',',');
+function vCsv(nombre,H,filas){
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['﻿'+[H,...filas].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  a.download=nombre+'-'+HOY+'.csv';document.body.appendChild(a);a.click();a.remove();
+  toast('Excel descargado (se abre con Excel).');
+}
+A.vExcel=()=>{
+  const ver=vCostoVisible();
+  vCsv('ventas',['N.º','Fecha','Hora','Almacén','Estado','Cliente','Celular','Factura','NIT/CI','Razón social','Vendedor','Usuario','Productos',
+    'Subtotal','Descuento','Recargo','Total','Devoluciones','Pagos','Crédito','Saldo',...(ver?['Costo','Utilidad bruta']:[])],
+    vFiltradas(S.vLista||vListaNueva()).map(v=>{
+      const u=v.estado==='VIGENTE'?vUtil(v):null;
+      return [v.num,v.fecha,v.hora,almN(v.alm),v.estado,v.nombre,v.cel,v.factura?v.nf||'Pendiente':'No',v.nit,v.razon,vNombre(v.vendedor),vNombre(v.usuario),
+        v.lines.map(l=>`${fq(l.q)} ${l.unidad} ${l.n}`).join(' | '),vNum(v.sub),vNum(v.dg),vNum(v.recargo),vNum(v.total),vNum(vDevuelto(v)),
+        Object.entries(v.pagos).map(([k,p])=>vMetodos[k]+' '+fm(p.monto)).join(' + '),vNum(v.credito),vNum(v.saldo),...(ver?[u?vNum(u.costo):'',u?vNum(u.util):'']:[])];
+    }));
+};
+A.vDeCliente=t=>{S.vLista=vListaNueva({cliente:t.dataset.id});go({view:'ventas'})};
+A.vSinCliente=()=>{S.vLista.cliente=''};
+V.ventas=()=>{
+  const g=S.vLista||(S.vLista=vListaNueva()),L=vFiltradas(g),cl=g.cliente&&vCliente(g.cliente);
   const dia=(k,t)=>`<label class="cld">${t}${vCampo('vLista.'+k,g[k],'type="'+(k==='mes'?'month':'date')+'"')}</label>`;
-  return `<div class="ph"><h1>Ventas</h1><button class="btn pri" data-a="go" data-v="venta">Punto de venta</button></div>
-    <div class="bar">${vCampo('vLista.q',g.q,'type="search" placeholder="Venta, cliente, producto, vendedor o almacén"')}
+  return `<div class="ph"><h1>Ventas</h1><div class="acts">${vBoton('vExcel','Descargar Excel')}<button class="btn pri" data-a="go" data-v="venta">Punto de venta</button></div></div>
+    <div class="bar v-filtros">${vCampo('vLista.q',g.q,'type="search" placeholder="Venta, cliente, producto, vendedor o almacén"')}
     <select data-b="vLista.per" aria-label="Período">${opts(['Todo','Fecha','Rango','Mes'].map(t=>[t,t]),g.per)}</select>
     ${g.per==='Mes'?dia('mes','Mes'):g.per==='Fecha'?dia('desde','Fecha'):g.per==='Rango'?dia('desde','Desde')+dia('hasta','Hasta'):''}
+    <select data-b="vLista.vendedor" aria-label="Vendedor">${opts([...new Set(S.ventas.map(v=>v.vendedor))].map(k=>[k,vNombre(k)]),g.vendedor,'Todos los vendedores')}</select>
+    ${cl?`<span class="ch">Cliente · ${esc(cl.n)}</span>${vBoton('vSinCliente','Ver todos los clientes')}`:''}
     <label class="chk"><input type="checkbox" data-b="vLista.pendientes" ${g.pendientes?'checked':''}> Por entregar</label>
     <label class="chk"><input type="checkbox" data-b="vLista.falta" ${g.falta?'checked':''}> Falta N.º de factura</label></div>
+    ${vResumenVentas(L)}
     <div class="scroll"><table class="tbl stack"><thead><tr><th>Venta</th><th>Cliente y pago</th><th>Productos</th><th>Usuario</th><th>Vendedor</th><th>Apl. fact.</th><th class="r">Total Bs</th><th>Acciones</th></tr></thead>
     <tbody>${L.map(vFila).join('')||'<tr><td colspan="8" class="empty">Sin ventas para mostrar.</td></tr>'}</tbody></table></div>`;
 };

@@ -44,6 +44,8 @@ function cotGuardar(){
 }
 function cotCargar(c,modo){
   if(!cotRol()||modo&&!c||c&&modo!=='duplicar'&&!cotAbierta(c))return;
+  // Vencida: se vende solo después de renovarla con Editar (toma la fecha de hoy) o de duplicarla.
+  if(modo==='vender'&&cotEstado(c)==='Vencida')return toast('La cotización venció. Edítala para renovarla o duplícala.');
   if(S.vf?.lines.length&&!S.vf.edit&&!S.vf.origen&&!S.vf.cot)(S.vCarros||={})[S.vf.alm]=S.vf;
   if(c)S.alm=c.alm;
   const f=S.vf=vNueva();
@@ -55,7 +57,7 @@ function cotCargar(c,modo){
     if(modo==='vender')Object.assign(f,{origen:c.id,version:c.version});
     else{
       f.cot={...cotNueva(),forma,ref,garantia};
-      if(modo==='editar')Object.assign(f.cot,{id:c.id,version:c.version,fecha:c.fecha,validez:c.validez});
+      if(modo==='editar')Object.assign(f.cot,{id:c.id,version:c.version,fecha:cotEstado(c)==='Vencida'?HOY:c.fecha,validez:c.validez});
     }
   }else f.cot=cotNueva();
   go({view:'venta'});
@@ -120,14 +122,15 @@ function cotInicio(){
 }
 function cotFila(c){
   const estado=cotEstado(c),v=vRegistro(c.venta);
-  return `<tr><td><b>${c.num}</b><br>${fd(c.fecha)} · ${esc(almN(c.alm))}<br>${esc(c.nombre)} · ${esc(c.cel)}</td>
+  return `<tr><td><b>${c.num}</b><br>${fd(c.fecha)} · ${esc(almN(c.alm))}<br>${esc(c.nombre)} · ${esc(c.cel)}
+    <details><summary>${sN(c.lines.length,'producto')}</summary>${c.lines.map(l=>`<div>${fq(l.q)} ${esc(l.unidad)} · ${esc(l.n)} · Bs ${fm(l.sub)}</div>`).join('')}</details></td>
     <td><span class="ch ${estado==='Convertida'?'up':estado==='Vigente'?'wait':'down'}">${estado}</span>
-    <br>${sN(c.validez,'día')} · ${fd(c.venc)} ${cotProxima(c)?'<b>Por vencer</b>':''}
+    <br>${sN(c.validez,'día')} · ${fd(c.venc)} ${cotProxima(c)?'<b>Por vencer</b>':''}${estado==='Vencida'?'<br><span class="hint">Edítala para renovarla</span>':''}
     ${c.motivo?'<br>'+esc(c.motivo):''}${v?'<br>'+vBoton('vVer','Ver venta '+v.num,v.id)+(v.estado==='ANULADA'?' (anulada)':''):''}</td>
     <td>${esc(c.ref)||'—'}<br>Garantía · ${esc(c.garantia)||'—'}<br>${esc(c.forma)}</td>
     <td>${esc(vNombre(c.usuario))}<br>${esc(vNombre(c.vendedor))}</td><td class="r">${fm(c.total)}</td>
     <td><div class="bar">${vBoton('cotVer','Ver PDF',c.id)}${vBoton('cotDuplicar','Duplicar',c.id)}
-    ${cotAbierta(c)?vBoton('cotEditar','Editar',c.id)+vBoton('cotVender','Vender',c.id,'pri')+vBoton('cotCerrar','Marcar perdida',c.id)+vBoton('cotAnular','Anular',c.id,'danger'):''}</div></td></tr>`;
+    ${cotAbierta(c)?vBoton('cotEditar','Editar',c.id)+(estado==='Vigente'?vBoton('cotVender','Vender',c.id,'pri'):'')+vBoton('cotCerrar','Marcar perdida',c.id)+vBoton('cotAnular','Anular',c.id,'danger'):''}</div></td></tr>`;
 }
 V.cotiz=()=>{
   const g=S.cotLista||={q:'',estado:'',desde:'',hasta:'',vendedor:''};
@@ -143,13 +146,15 @@ V.cotiz=()=>{
     ${crTabla(['Cotización y cliente','Estado y validez','Referencia y condiciones','Cotizó / vendedor','Total Bs','Acciones'],L.map(cotFila))}`;
 };
 function docCot(m){
-  const c=cotDe(m.id),title='COTIZACIÓN '+c.num;
+  const c=cotDe(m.id),cl=vCliente(c.cliente),title='COTIZACIÓN '+c.num;
   const condiciones=[sN(c.validez,'día')+' de validez · Vence '+fd(c.venc),'Pago · '+c.forma,c.ref&&'Referencia · '+c.ref,
     c.garantia&&'Garantía · '+c.garantia,'Cotizó · '+vNombre(c.usuario),'Vendedor · '+vNombre(c.vendedor)].filter(Boolean);
   const html=`<article class="pdf">${pdfHd(esc(almN(c.alm)),`<b class="pd-t">COTIZACIÓN</b><span>${c.num}</span><span>${fd(c.fecha)}</span><span>${cotEstado(c)}</span>`)}
-    <p class="pd-pv"><b>Cliente</b> ${esc(c.nombre)} · Cel. ${esc(c.cel)} ${c.nit?' · NIT/CI '+esc(c.nit):''}</p>
+    <p class="pd-pv"><b>Cliente</b> ${esc(c.nombre)} · Cel. ${esc(c.cel)} ${c.nit?' · NIT/CI '+esc(c.nit):''}${c.factura&&c.razon?' · Razón social '+esc(c.razon):''}
+      ${cl?.dir?'<br>Dirección · '+esc(cl.dir):''}${cl?.tel?' · Tel. '+esc(cl.tel):''}</p>
     <p>${condiciones.map(esc).join('<br>')}</p>${vTablaDoc(c)}
-    <p class="pd-son">Son ${esc(letrasBs(c.total))}</p><p>${esc(c.obs)}</p></article>`;
+    <p class="pd-son">Son ${esc(letrasBs(c.total))}</p><p>${esc(c.obs)}</p>
+    <p class="pd-nota">Gracias por su preferencia. Esta cotización no reserva stock; los precios rigen hasta el ${fd(c.venc)}${c.factura?' e incluyen el recargo con factura':''}.</p></article>`;
   const txt=[title+' · Mundo Riego',fd(c.fecha),c.nombre,...condiciones,...c.lines.map(l=>fq(l.q)+' '+l.unidad+' · '+l.n+' · Bs '+fm(l.sub)),
     'Descuento general Bs '+fm(c.dg)+' · Recargo Bs '+fm(c.recargo),'Total Bs '+fm(c.total),c.obs].join('\n');
   return {title,html,txt,cel:c.cel,wa:c.estado!=='Anulada'};

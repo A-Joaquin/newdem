@@ -773,4 +773,35 @@ FASES[6]=async()=>{
     ver(capa().innerText.includes('2 de 4'),'se atribuyen al vendedor de la cotización');
     await usuario('Vendedor');ver(!capa().innerText.includes('Conversión de cotizaciones'),'indicador reservado al dueño');await usuario('Dueño');
   });
+  // Mejoras tomadas de SIESAM (16-dic): vencidas, totales, filtros, Excel y PDF de cotización.
+  const filas=()=>[...capa().querySelectorAll('.tbl tbody tr')].filter(r=>!r.querySelector('.empty'));
+  const excel=async boton=>{let r;const o=window.vCsv;window.vCsv=(n,H,F)=>{r={n,H,F}};try{await clic(boton)}finally{window.vCsv=o}return r};
+  await caso('V30','Cotización vencida: se renueva antes de vender',async()=>{
+    await escribir('Desde','');await escribir('Hasta','');await elegir('Vendedor','Todos');
+    const c=S.cots.find(x=>x.ref==='Pendiente de enero');
+    ver(!buscar('button','Vender',fila(c.num))&&fila(c.num).innerText.includes('Edítala para renovarla')&&!!fila(c.num).querySelector('details'),'sin Vender y con el detalle de productos');
+    await clic('Editar',{en:fila(c.num)});ver(S.vf.cot.fecha===HOY,'al editar toma la fecha de hoy');
+    await clic('Guardar cotización');
+    ver(/no reserva stock/.test(capa().innerText)&&capa().innerText.includes(fd(c.venc)),'PDF con validez y texto de cortesía');await clic('Cerrar');
+    ver(cotEstado(c)==='Vigente'&&c.venc===addD(HOY,c.validez)&&!!buscar('button','Vender',fila(c.num)),'renovada y lista para vender');
+  });
+  await caso('V31','Totales de ventas, vendedor, cliente y Excel',async()=>{
+    await menu('Ventas','Ventas');
+    const V=S.ventas.filter(v=>v.estado==='VIGENTE'),res=()=>capa().querySelector('.cq-res')?.innerText||'';
+    const tot=r2(V.reduce((s,v)=>s+v.total-crSuma(v.devols||[],'total'),0));
+    ver(res().includes(sN(V.length,'venta'))&&res().includes(fm(tot))&&/Utilidad bruta/.test(res()),'resumen sin anuladas y con devoluciones descontadas');
+    const d=V.find(v=>v.devols?.length===1&&v.lines.length===1&&!v.recargo),l=d.lines[0],x=d.devols[0].lines[0];
+    ver(vUtil(d).util===r2(d.total-d.devols[0].total-(l.q-x.q)*l.costo),'utilidad bruta descuenta lo devuelto y su costo');
+    await usuario('Vendedor');ver(res()&&!/Utilidad bruta/.test(res()),'sin utilidad para el Vendedor');await usuario('Dueño');
+    const vend=V[0].vendedor;await elegir('Vendedor',vNombre(vend));
+    ver(filas().length===S.ventas.filter(v=>v.vendedor===vend).length,'filtra por vendedor');await elegir('Vendedor','Todos los vendedores');
+    const r=await excel('Descargar Excel');
+    ver(r.n==='ventas'&&r.F.length===S.ventas.length&&r.H.includes('Utilidad bruta')&&r.F.some(f=>f[0]===V[0].num),'Excel con la lista filtrada');
+    await menu('Ventas','Clientes');const c=S.clientes.find(x=>x.n===nombre);await clic('Ventas',{en:fila(nombre)});
+    ver(S.view==='ventas'&&capa().innerText.includes('Cliente · '+nombre)&&filas().length===S.ventas.filter(v=>v.cliente==c.id).length,'ventas del cliente desde su ficha');
+    await clic('Ver todos los clientes');ver(filas().length===S.ventas.length,'vuelve a la lista completa');
+    await menu('Ventas','Cuentas por cobrar');await marcar('Incluir clientes sin saldo');
+    const k=await excel('Descargar Excel');ver(k.n==='cuentas-por-cobrar'&&k.F.length===S.clientes.length&&k.H.includes('Días de mora'),'Excel de cuentas por cobrar');
+    await marcar('Incluir clientes sin saldo',false);
+  });
 };
