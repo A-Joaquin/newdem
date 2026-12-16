@@ -460,6 +460,15 @@ nubeC:async()=>{
 }
 };
 
+// Las acciones pertenecen a la barra. Volvemos a buscarla tras cada render.
+const barraVentas=()=>capa().querySelector('.vl-bar');
+const botonVentas=t=>buscar('button',t,barraVentas());
+async function accionVentas(f,t){
+  await marcarFila(f);
+  await clic(t,{en:barraVentas()});
+}
+const pestañaVentas=t=>clic(t,{en:capa().querySelector('.tabs')});
+
 /* Quinta jornada · ventas al contado, crédito y cobros. Arranca con la fase 4 y el stock de sus compras. */
 FASES[5]=async()=>{
   const tubo='Tubo PVC 1/2" × 6 m',mang='Manguera de goteo 16 mm',inicio=stk(tubo).stock;
@@ -498,7 +507,7 @@ FASES[5]=async()=>{
   });
   await caso('V4','Editar por diferencia y conservar número',async()=>{
     await menu('Ventas','Ventas');const antes=stk(tubo).stock,m=S.movs.length;
-    await clic('Editar',{en:fila(numero)});await escribir('Cant.','5');await escribir('Motivo de edición','Se llevó tres tubos más');
+    await accionVentas(numero,'Editar');await escribir('Cant.','5');await escribir('Motivo de edición','Se llevó tres tubos más');
     await clic('Guardar cambios');await clic('Confirmar edición');
     const v=S.ventas.find(x=>x.num===numero);
     ver(stk(tubo).stock===antes-3&&S.movs.length===m+1&&S.movs.at(-1).q===-3,'solo salen los tres adicionales');
@@ -507,11 +516,11 @@ FASES[5]=async()=>{
   });
   await caso('V5','Anulación con motivo',async()=>{
     await menu('Ventas','Ventas');const antes=stk(tubo).stock;
-    await clic('Anular',{en:fila(numero)});await clic('Confirmar anulación');
+    await accionVentas(numero,'Anular');await clic('Confirmar anulación');
     ver(stk(tubo).stock===antes&&/Escribe el motivo/.test(capa().innerText),'sin motivo no anula');
     await escribir('Motivo de anulación','No se realizó la venta');await clic('Confirmar anulación');
     ver(stk(tubo).stock===antes+5&&S.movs.at(-1).q===5&&S.ventas.find(x=>x.num===numero).motivo,'vuelven los cinco tubos y queda el motivo');
-    await clic('Ver',{en:fila(numero)});ver(!!capa().querySelector('.pd-stamp'),'nota marcada como anulada');await clic('Cerrar');
+    await pestañaVentas('Anuladas');await accionVentas(numero,'Ver');ver(!!capa().querySelector('.pd-stamp'),'nota marcada como anulada');await clic('Cerrar');await pestañaVentas('Vigentes');
   });
   await caso('V6','Vendedor, metros y rollos, autorización de precio',async()=>{
     await almacen('Tienda Quillacollo');await usuario('Vendedor');await menu('Ventas','Nueva venta');
@@ -530,7 +539,9 @@ FASES[5]=async()=>{
     const v=S.ventas.at(-1);
     ver(v.alm===2&&v.vendedor==='VENDEDOR'&&v.usuario==='VENDEDOR'&&stk(mang,2).stock===st-100,'venta autorizada de 100 m en Quillacollo');
     await clic('Cerrar');await clic('Lista de ventas');
-    ver(!!buscar('button','Editar',fila(v.num))&&!buscar('button','Editar',fila(S.ventas.find(x=>x.factura).num)),'edita sus propias ventas del día');
+    await marcarFila(v.num);const propia=botonVentas('Editar')?.disabled===false;
+    await marcarFila(S.ventas.find(x=>x.factura).num);
+    ver(propia&&botonVentas('Editar')?.disabled,'edita sus propias ventas del día');
     await usuario('Dueño');await almacen('Almacén central');
   });
   await caso('V7','Stock agregado, kit y servicio',async()=>{
@@ -551,9 +562,9 @@ FASES[5]=async()=>{
     await usuario('Vendedor');await clic(tubo);await escribir('P.U.','80');
     await clic('Realizar venta');await clic('Confirmar venta');await clic('Cerrar');
     const v=S.ventas.at(-1);
-    await clic('Lista de ventas');ver(!!buscar('button','Editar',fila(v.num)),'Rosa puede editar su venta');
+    await clic('Lista de ventas');await marcarFila(v.num);ver(botonVentas('Editar')?.disabled===false,'Rosa puede editar su venta');
     await elegir(document.querySelector('#top [data-b="vOperador"]'),'José');
-    ver(!buscar('button','Editar',fila(v.num)),'José no puede editar la venta de Rosa');
+    await marcarFila(v.num);ver(botonVentas('Editar')?.disabled,'José no puede editar la venta de Rosa');
     await usuario('Dueño');
   });
 
@@ -565,9 +576,9 @@ FASES[5]=async()=>{
     await escribir('P.U.',monto);await clic('Realizar venta');await marcar('Pago posterior');
   };
   await caso('V9','Crédito con adelanto y vencimiento automático',async()=>{
-    await menu('Ventas','Clientes');await clic('Editar',{en:fila(nombre)});
+    await menu('Ventas','Clientes');await accionVentas(nombre,'Editar');
     await escribir('Límite de crédito','200');await escribir('Días de crédito','10');await clic('Guardar cliente');
-    await usuario('Vendedor');await clic('Editar',{en:fila(nombre)});
+    await usuario('Vendedor');await accionVentas(nombre,'Editar');
     ver(!campo('Límite de crédito')&&!campo('Días de crédito'),'solo el dueño cambia las condiciones');await clic('Volver');
     await credito('120');await escribir('Efectivo','20');
     ver(campo('Vencimiento').value==='2026-12-26','diez días desde el 16 de diciembre');
@@ -586,34 +597,35 @@ FASES[5]=async()=>{
   });
   await caso('V11','Cobro parcial en tres toques y recibo numerado',async()=>{
     await usuario('Vendedor');await menu('Ventas','Cuentas por cobrar');
-    await clic('Cobrar',{en:fila(nombre)});await escribir('Efectivo','40');await clic('Confirmar cobro');
+    await accionVentas(nombre,'Cobrar');await escribir('Efectivo','40');await clic('Confirmar cobro');
     const p=S.cobros.at(-1);recibo=p.num;
     ver(venta(primera).saldo===60&&venta(segunda).saldo===110&&p.monto===40,'cobra primero la venta más antigua');
     ver(S.modals.at(-1)?.type==='pdf'&&capa().querySelector('.pv-page .pdf')&&capa().innerText.includes(recibo)&&/RECIBO DE COBRO/i.test(capa().innerText)&&/Bolivianos/i.test(capa().innerText),'recibo en el visor con número e importe en letras');
     await clic('Cerrar');await usuario('Dueño');
   });
   await caso('V12','Estado de cuenta con ventas y cobros',async()=>{
-    await clic('Estado de cuenta',{en:fila(nombre)});
+    await accionVentas(nombre,'Estado de cuenta');
     const h=capa().querySelector('.pv-page .pdf')?.innerText||'';
     ver(S.modals.at(-1)?.type==='pdf'&&/ESTADO DE CUENTA/i.test(h)&&[primera,segunda,recibo,fm(170)].every(t=>h.includes(t)),'detalle del cliente y saldo Bs 170 en el visor');
     await clic('Cerrar');
   });
   await caso('V13','Cobro combinado, rango libre y anulación con motivo',async()=>{
-    await clic('Cobrar',{en:fila(nombre)});await escribir('Efectivo','50');await escribir('QR','30');
+    await accionVentas(nombre,'Cobrar');await escribir('Efectivo','50');await escribir('QR','30');
     await escribir('Banco · QR','BNB');await escribir('N.º comprobante QR','Q456');await clic('Confirmar cobro');
     const p=S.cobros.at(-1);
     ver(p.reparto.length===2&&p.pagos.QR.banco==='BNB'&&venta(primera).saldo===0&&venta(segunda).saldo===90,'reparte 60 y 20 en orden');
-    await clic('Cerrar');await clic('Pagos');await escribir('Desde','2026-10-01');await escribir('Hasta','2026-12-31');
+    await clic('Cerrar');await pestañaVentas('Cobros');await clic('Rango');await escribir('Desde','2026-10-01');await escribir('Hasta','2026-12-31');
     ver(!!fila(p.num)&&capa().innerText.includes('Efectivo Bs '+fm(90)),'más de 31 días y total por método');
-    await clic('Anular',{en:fila(p.num)});await clic('Confirmar anulación');
+    await accionVentas(p.num,'Anular');await clic('Confirmar anulación');
     ver(p.estado==='VIGENTE'&&/Escribe el motivo/.test(capa().innerText),'motivo obligatorio');
     await escribir('Motivo de anulación','Registro equivocado');await clic('Confirmar anulación');
     ver(p.estado==='ANULADO'&&p.motivo&&venta(primera).saldo===60&&venta(segunda).saldo===110&&capa().innerText.includes('Efectivo Bs '+fm(40)),'repone las dos deudas y descuenta el anulado');
   });
   await caso('V14','Editar crédito con cobros sin permitir anular la venta',async()=>{
     await menu('Ventas','Ventas');
-    ver(!buscar('button','Anular',fila(primera))&&buscar('button','Anular',fila(segunda)),'solo la venta sin cobros vigentes permite anular');
-    await clic('Editar',{en:fila(primera)});await escribir('P.U.','50');await escribir('Motivo de edición','Corrección de precio');
+    await marcarFila(primera);const bloqueada=botonVentas('Anular')?.disabled;
+    await marcarFila(segunda);ver(bloqueada&&botonVentas('Anular')?.disabled===false,'solo la venta sin cobros vigentes permite anular');
+    await accionVentas(primera,'Editar');await escribir('P.U.','50');await escribir('Motivo de edición','Corrección de precio');
     await clic('Guardar cambios');ver(!S.modals.length&&venta(primera).total===120,'no admite menos que adelanto más cobros');
     await escribir('P.U.','100');await clic('Guardar cambios');await clic('Confirmar edición');
     ver(venta(primera).cobros.length===1&&venta(primera).saldo===40,'Bs 100 menos 20 y 40');await clic('Cerrar');
@@ -625,8 +637,8 @@ FASES[5]=async()=>{
     await escribir('Nombre','Riego Valle');await escribir('Documento','1234567012');
     ver(capa().innerText.includes(nombre),'aviso por NIT casi igual');
     await escribir('Límite de crédito','500');await clic('Guardar cliente');
-    await usuario('Vendedor');ver(!buscar('button','Unir',fila('Riego Valle')),'el vendedor no une clientes');
-    await usuario('Dueño');await clic('Unir',{en:fila('Riego Valle')});await elegir('Ficha que se quitará',nombre);await clic('Confirmar unión');
+    await usuario('Vendedor');await marcarFila('Riego Valle');ver(!botonVentas('Unir'),'el vendedor no une clientes');
+    await usuario('Dueño');await accionVentas('Riego Valle','Unir');await elegir('Ficha que se quitará',nombre);await clic('Confirmar unión');
     const c=S.clientes.find(x=>x.n==='Riego Valle');
     ver(!cliente()&&c.cel==='71234567'&&S.ventas.every(v=>v.cliente!=antes)&&venta(primera).cliente==c.id&&S.cobros.every(p=>p.cliente==c.id),'conserva celular y traslada ventas y cobros, incluso anulados');
   });
@@ -647,42 +659,44 @@ FASES[5]=async()=>{
     await clic('Cerrar');
   });
   await caso('V20','Editar, duplicar y avisar tres días antes',async()=>{
-    await listaCot();await clic('Editar',{en:fila(original.num)});await escribir('Validez','3');await guardarCot();
+    await listaCot();await accionVentas(original.num,'Editar');await escribir('Validez','3');await guardarCot();
     ver(S.cots.length===1&&original.venc==='2026-12-19','conserva el número y actualiza la fecha');
     await menu('Inicio');ver(capa().innerText.includes(original.num),'aviso al vendedor');
-    await listaCot();await clic('Duplicar',{en:fila(original.num)});await escribir('Referencia','Pendiente de enero');await guardarCot();
+    await listaCot();await accionVentas(original.num,'Duplicar');await escribir('Referencia','Pendiente de enero');await guardarCot();
     pendiente=S.cots.at(-1);
     ver(pendiente.num!==original.num&&pendiente.total===300&&pendiente.garantia==='6 meses'&&original.ref==='Jardín norte','copia independiente');
   });
   await caso('V21','Cerrar como perdida con motivo',async()=>{
-    await clic('Duplicar',{en:fila(original.num)});await guardarCot();
+    await accionVentas(original.num,'Duplicar');await guardarCot();
     const c=S.cots.at(-1);
-    await clic('Marcar perdida',{en:fila(c.num)});await clic('Confirmar pérdida');
+    await accionVentas(c.num,'Marcar perdida');await clic('Confirmar pérdida');
     ver(c.estado==='Vigente'&&/Indica el motivo/.test(capa().innerText),'exige motivo');
     await elegir('Motivo de pérdida','Precio');await escribir('Detalle','Fuera de presupuesto');await clic('Confirmar pérdida');
-    ver(c.estado==='Perdida'&&fila(c.num).innerText.includes('Fuera de presupuesto')&&!buscar('button','Vender',fila(c.num)),'queda cerrada con detalle');
+    await pestañaVentas('Perdidas');await marcarFila(c.num);
+    ver(c.estado==='Perdida'&&fila(c.num).innerText.includes('Fuera de presupuesto')&&botonVentas('Vender')?.disabled,'queda cerrada con detalle');
   });
   await caso('V22','Precio actualizado y conversión al contado',async()=>{
     await usuario('Dueño');await menu('Inventario','Productos');await elegir('Estado','Activos');await marcarFila(tubo);
     await clic('✎ Ver / editar');await escribir('Precio final (Bs)','40');await clic('Guardar cambios');await clic('Cerrar');
-    await usuario('Vendedor');await listaCot();await clic('Vender',{en:fila(original.num)});
+    await usuario('Vendedor');await listaCot();await pestañaVentas('Vigentes');await accionVentas(original.num,'Vender');
     ver(num(campo('P.U.').value)===80&&/Cambió el precio/.test(capa().innerText),'avisa y conserva lo cotizado');
     await clic('Usar precio actual');ver(num(campo('P.U.').value)===40,'permite tomar el precio de lista');await clic('Volver al cotizado');
     await marcar('Entrega pendiente');await escribir('Fecha de entrega','2026-12-20');await clic('Realizar venta');
     ver(original.estado==='Vigente','abrir el pago no convierte');await clic('Confirmar venta');await clic('Cerrar');
     contado=S.ventas.at(-1);await listaCot();
-    ver(original.venta===contado.id&&contado.total===300&&contado.nombre==='Marta Ríos'&&fila(original.num).innerText.includes('Convertida')&&!buscar('button','Editar',fila(original.num)),'venta enlazada sin doble conversión');
-    await clic('Ver venta',{en:fila(original.num)});ver(capa().innerText.includes(contado.num),'nota enlazada');await clic('Cerrar');
+    await pestañaVentas('Convertidas');await marcarFila(original.num);
+    ver(original.venta===contado.id&&contado.total===300&&contado.nombre==='Marta Ríos'&&fila(original.num).innerText.includes('Convertida')&&botonVentas('Editar')?.disabled&&botonVentas('Vender')?.disabled,'venta enlazada sin doble conversión');
+    await accionVentas(original.num,'Ver venta');ver(capa().innerText.includes(contado.num),'nota enlazada');await clic('Cerrar');
   });
   await caso('V23','Por entregar y entrega realizada',async()=>{
-    await menu('Ventas','Ventas');await marcar('Por entregar');
+    await menu('Ventas','Ventas');await pestañaVentas('Por entregar');
     ver(fila(contado.num).innerText.includes('20/12/2026'),'fecha de entrega');
-    await clic('Marcar entregada',{en:fila(contado.num)});ver(!fila(contado.num)&&!!contado.entregada,'sale de pendientes');
-    await marcar('Por entregar',false);
+    await accionVentas(contado.num,'Marcar entregada');ver(!fila(contado.num)&&!!contado.entregada,'sale de pendientes');
+    await pestañaVentas('Vigentes');
   });
   await caso('V24','Devolución al contado con autorización y reembolso',async()=>{
     const st=stk(tubo).stock,m=S.movs.length;
-    await clic('Solicitar devolución',{en:fila(contado.num)});await escribir('Cantidad a devolver','2');
+    await accionVentas(contado.num,'Solicitar devolución');await escribir('Cantidad a devolver','2');
     await clic('Pedir autorización');ver(/Escribe el motivo/.test(capa().innerText),'exige motivo');
     await escribir('Motivo de devolución','Sobraron dos tubos');await elegir('Reembolso','QR');await clic('Pedir autorización');
     ver(!contado.devols&&stk(tubo).stock===st,'el vendedor solo solicita');
@@ -693,15 +707,15 @@ FASES[5]=async()=>{
   });
   await caso('V25','Impedir exceso y anulación tras devolver',async()=>{
     await menu('Ventas','Ventas');const st=stk(tubo).stock;
-    ver(!buscar('button','Anular',fila(contado.num))&&fila(contado.num).innerText.includes(contado.devols[0].num),'devolución visible y anulación bloqueada');
-    await clic('Devolver',{en:fila(contado.num)});await escribir('Cantidad a devolver','3');await escribir('Motivo de devolución','Exceso');await clic('Confirmar devolución');
+    await marcarFila(contado.num);ver(botonVentas('Anular')?.disabled&&fila(contado.num).innerText.includes(contado.devols[0].num),'devolución visible y anulación bloqueada');
+    await accionVentas(contado.num,'Devolver');await escribir('Cantidad a devolver','3');await escribir('Motivo de devolución','Exceso');await clic('Confirmar devolución');
     ver(/Máximo 2/.test(capa().innerText)&&contado.devols.length===1&&stk(tubo).stock===st,'solo quedan dos');await clic('Volver');
   });
   await caso('V26','Conversión a crédito con control del límite',async()=>{
-    await usuario('Vendedor');await listaCot();await clic('Duplicar',{en:fila(original.num)});await elegir('Cliente','Riego Valle');
+    await usuario('Vendedor');await listaCot();await pestañaVentas('Convertidas');await accionVentas(original.num,'Duplicar');await elegir('Cliente','Riego Valle');
     await escribir('Referencia','Proyecto sur');await escribir('P.U.','100');await escribir('Descuento general','0');await guardarCot();
     const c=S.cots.at(-1),st=stk(tubo).stock;
-    await clic('Vender',{en:fila(c.num)});await clic('Realizar venta');await marcar('Pago posterior');await clic('Confirmar venta');
+    await accionVentas(c.num,'Vender');await clic('Realizar venta');await marcar('Pago posterior');await clic('Confirmar venta');
     ver(/Supera el límite/.test(capa().innerText)&&!c.venta&&stk(tubo).stock===st,'150 + 400 supera 500 y no convierte');
     await clic('Volver');await escribir('Cant.','3');await clic('Realizar venta');await marcar('Pago posterior');await clic('Confirmar venta');await clic('Cerrar');
     financiada=S.ventas.at(-1);
@@ -710,11 +724,11 @@ FASES[5]=async()=>{
   await caso('V27','Devolución a crédito y devolución mixta',async()=>{
     await usuario('Dueño');await menu('Ventas','Ventas');
     const devolver=async q=>{
-      await clic('Devolver',{en:fila(financiada.num)});await escribir('Cantidad a devolver',q);
+      await accionVentas(financiada.num,'Devolver');await escribir('Cantidad a devolver',q);
       await escribir('Motivo de devolución','Cambio de proyecto');await clic('Confirmar devolución');await clic('Cerrar');
     };
     await devolver('1');ver(financiada.saldo===200&&financiada.devols[0].abono===100,'baja la deuda y no genera un cobro');
-    await clic('Cobrar',{en:fila(financiada.num)});await escribir('Efectivo','150');await clic('Confirmar cobro');await clic('Cerrar');
+    await accionVentas(financiada.num,'Cobrar');await escribir('Efectivo','150');await clic('Confirmar cobro');await clic('Cerrar');
     await devolver('2');const d=financiada.devols[1];
     ver(!financiada.saldo&&d.abono===50&&d.dinero===150&&d.met==='EFECTIVO','cancela el saldo de 50 y reintegra 150');
   });
@@ -724,10 +738,10 @@ FASES[5]=async()=>{
     const peg='Pegamento PVC 1/4 gal',st=stk(peg).stock;
     await clic(peg);await escribir('Cant.','4');await clic('Realizar venta');await clic('Confirmar venta');await clic('Cerrar');
     const n=S.ventas.at(-1).num;
-    await clic('Lista de ventas');await clic('Editar',{en:fila(n)});await escribir('Cant.','9');
+    await clic('Lista de ventas');await accionVentas(n,'Editar');await escribir('Cant.','9');
     await escribir('Motivo de edición','Cinco adicionales');await clic('Guardar cambios');await clic('Confirmar edición');await clic('Cerrar');
     const m=S.movs.length;
-    await clic('Devolver',{en:fila(n)});await escribir('Cantidad a devolver','8');await escribir('Motivo de devolución','Sobrante');
+    await accionVentas(n,'Devolver');await escribir('Cantidad a devolver','8');await escribir('Motivo de devolución','Sobrante');
     await clic('Confirmar devolución');await clic('Cerrar');
     const lotes=S.lotes.filter(l=>l.pid===prod(peg).id&&l.alm===1);
     ver(stk(peg).stock===st-1&&S.movs.length===m+2&&lotes.find(l=>l.num==='P-2610').disp===5&&lotes.find(l=>l.num==='P-2611').disp===10,'tres salidas y dos entradas en los lotes originales');
@@ -744,6 +758,13 @@ FASES[6]=async()=>{
     await menu('Ventas','Cuentas por cobrar');
     const h=fila(nombre).innerText;
     ver(h.includes('13 días')&&h.split(fm(150)).length===3,'saldo y vencido de Bs 150, con días de mora');
+    await accionVentas(nombre,'Ver detalle');
+    const detalle=()=>capa().querySelector('.vl-det');
+    await clic('Con saldo',{en:detalle()});
+    ver(detalle().innerText.includes('Saldo total Bs '+fm(150))&&detalle().innerText.includes('13 días de mora'),'detalle con saldo y vencimiento');
+    await clic('Pagados',{en:detalle()});
+    ver(detalle().innerText.includes('Saldo total Bs '+fm(0))&&detalle().innerText.includes('Total cobrado Bs '+fm(190)),'al filtrar ventas se conserva el historial de cobros vigentes');
+    await clic('Volver a cuentas');
   });
   await caso('V17','El Vendedor no da crédito en mora',async()=>{
     const n=S.ventas.length;
@@ -755,18 +776,18 @@ FASES[6]=async()=>{
   await caso('V18','Cobrar el saldo desde Inicio y dejar la cuenta en cero',async()=>{
     await menu('Inicio');await clic('Cobrar',{en:inicio()});await clic('Confirmar cobro');await clic('Cerrar');
     ver(inicio().innerText.includes(fm(110)),'la alerta cobra una sola venta');
-    await menu('Ventas','Cuentas por cobrar');await clic('Cobrar',{en:fila(nombre)});await clic('Confirmar cobro');await clic('Cerrar');
+    await menu('Ventas','Cuentas por cobrar');await accionVentas(nombre,'Cobrar');await clic('Confirmar cobro');await clic('Cerrar');
     ver(!fila(nombre)&&S.ventas.filter(v=>v.credito).every(v=>v.saldo===0),'sin saldo pendiente');
     await menu('Inicio');ver(!inicio().innerText.includes(nombre)&&!inicio().querySelector('[data-a="crVenta"]'),'desaparece la alerta');
   });
   await caso('V28','Vencimiento automático de diciembre',async()=>{
-    await menu('Ventas','Cotizaciones');await elegir('Estado','Vencida');
+    await menu('Ventas','Cotizaciones');await pestañaVentas('Vencidas');
     const c=S.cots.find(x=>x.ref==='Pendiente de enero');
     ver(fila(c.num).innerText.includes('Vencida')&&c.venc==='2026-12-31','vence sin editar ni cerrar');
-    await elegir('Estado','Todos');
+    await pestañaVentas('Vigentes');
   });
   await caso('V29','Conversión del dueño por rango y vendedor',async()=>{
-    await escribir('Desde','2026-12-01');await escribir('Hasta','2026-12-31');
+    await clic('Rango');await escribir('Desde','2026-12-01');await escribir('Hasta','2026-12-31');
     const h=capa().innerText;
     ver(h.includes('2 de 4')&&h.includes('50 %')&&h.includes('Cotizado Bs '+fm(1300))&&h.includes('Vendido Bs '+fm(150)),'dos convertidas, una perdida y una vencida, con devoluciones descontadas');
     await elegir('Vendedor',vNombre(S.cots[0].vendedor));
@@ -774,16 +795,20 @@ FASES[6]=async()=>{
     await usuario('Vendedor');ver(!capa().innerText.includes('Conversión de cotizaciones'),'indicador reservado al dueño');await usuario('Dueño');
   });
   // Mejoras tomadas de SIESAM (16-dic): vencidas, totales, filtros, Excel y PDF de cotización.
-  const filas=()=>[...capa().querySelectorAll('.tbl tbody tr')].filter(r=>!r.querySelector('.empty'));
+  const filas=()=>[...capa().querySelectorAll('.vl-tabla tbody.cg')];
   const excel=async boton=>{let r;const o=window.vCsv;window.vCsv=(n,H,F)=>{r={n,H,F}};try{await clic(boton)}finally{window.vCsv=o}return r};
   await caso('V30','Cotización vencida: se renueva antes de vender',async()=>{
-    await escribir('Desde','');await escribir('Hasta','');await elegir('Vendedor','Todos');
+    await escribir('Desde','');await escribir('Hasta','');await elegir('Vendedor','Todos');await pestañaVentas('Vencidas');
     const c=S.cots.find(x=>x.ref==='Pendiente de enero');
-    ver(!buscar('button','Vender',fila(c.num))&&fila(c.num).innerText.includes('Edítala para renovarla')&&!!fila(c.num).querySelector('details'),'sin Vender y con el detalle de productos');
-    await clic('Editar',{en:fila(c.num)});ver(S.vf.cot.fecha===HOY,'al editar toma la fecha de hoy');
+    await marcarFila(c.num);
+    const lineas=fila(c.num).closest('tbody').querySelectorAll('.ln');
+    ver(botonVentas('Vender')?.disabled&&fila(c.num).innerText.includes('Edítala para renovarla')&&lineas.length===c.lines.length&&c.lines.every((l,i)=>lineas[i].innerText.includes(l.n)),'Vender apagado y detalle de productos visible');
+    const cot=await excel('Descargar Excel');
+    ver(cot.n==='cotizaciones'&&cot.F.length===filas().length&&cot.F.some(f=>f[0]===c.num),'Excel de cotizaciones vencidas');
+    await accionVentas(c.num,'Editar');ver(S.vf.cot.fecha===HOY,'al editar toma la fecha de hoy');
     await clic('Guardar cotización');
     ver(/no reserva stock/.test(capa().innerText)&&capa().innerText.includes(fd(c.venc)),'PDF con validez y texto de cortesía');await clic('Cerrar');
-    ver(cotEstado(c)==='Vigente'&&c.venc===addD(HOY,c.validez)&&!!buscar('button','Vender',fila(c.num)),'renovada y lista para vender');
+    await marcarFila(c.num);ver(cotEstado(c)==='Vigente'&&c.venc===addD(HOY,c.validez)&&botonVentas('Vender')?.disabled===false,'renovada y lista para vender');
   });
   await caso('V31','Totales de ventas, vendedor, cliente y Excel',async()=>{
     await menu('Ventas','Ventas');
@@ -792,16 +817,31 @@ FASES[6]=async()=>{
     ver(res().includes(sN(V.length,'venta'))&&res().includes(fm(tot))&&/Utilidad bruta/.test(res()),'resumen sin anuladas y con devoluciones descontadas');
     const d=V.find(v=>v.devols?.length===1&&v.lines.length===1&&!v.recargo),l=d.lines[0],x=d.devols[0].lines[0];
     ver(vUtil(d).util===r2(d.total-d.devols[0].total-(l.q-x.q)*l.costo),'utilidad bruta descuenta lo devuelto y su costo');
-    await usuario('Vendedor');ver(res()&&!/Utilidad bruta/.test(res()),'sin utilidad para el Vendedor');await usuario('Dueño');
+    await usuario('Vendedor');const vendedor=await excel('Descargar Excel');
+    ver(!vendedor.H.includes('Utilidad bruta')&&!vendedor.H.includes('Costo'),'Excel del vendedor sin costos ni utilidad');ver(res()&&!/Utilidad bruta/.test(res()),'sin utilidad para el Vendedor');await usuario('Dueño');
     const vend=V[0].vendedor;await elegir('Vendedor',vNombre(vend));
-    ver(filas().length===S.ventas.filter(v=>v.vendedor===vend).length,'filtra por vendedor');await elegir('Vendedor','Todos los vendedores');
+    ver(filas().length===V.filter(v=>v.vendedor===vend).length,'filtra por vendedor');await elegir('Vendedor','Todos los vendedores');
     const r=await excel('Descargar Excel');
-    ver(r.n==='ventas'&&r.F.length===S.ventas.length&&r.H.includes('Utilidad bruta')&&r.F.some(f=>f[0]===V[0].num),'Excel con la lista filtrada');
-    await menu('Ventas','Clientes');const c=S.clientes.find(x=>x.n===nombre);await clic('Ventas',{en:fila(nombre)});
-    ver(S.view==='ventas'&&capa().innerText.includes('Cliente · '+nombre)&&filas().length===S.ventas.filter(v=>v.cliente==c.id).length,'ventas del cliente desde su ficha');
-    await clic('Ver todos los clientes');ver(filas().length===S.ventas.length,'vuelve a la lista completa');
-    await menu('Ventas','Cuentas por cobrar');await marcar('Incluir clientes sin saldo');
+    ver(r.n==='ventas'&&r.F.length===V.length&&r.H.includes('Utilidad bruta')&&r.F.some(f=>f[0]===V[0].num),'Excel con la lista filtrada');
+    await pestañaVentas('Anuladas');
+    const anuladas=await excel('Descargar Excel');
+    ver(filas().length===S.ventas.length-V.length&&anuladas.F.length===filas().length&&S.ventas.every(v=>(v.estado==='VIGENTE'?r:anuladas).F.some(f=>f[0]===v.num)),'las dos pestañas y sus Excel cubren todas las ventas');
+    await pestañaVentas('Vigentes');
+    await menu('Ventas','Clientes');const c=S.clientes.find(x=>x.n===nombre);
+    const clientes=await excel('Descargar Excel');
+    ver(clientes.F.length===S.clientes.length&&clientes.H.includes('Última compra'),'Excel de clientes');
+    await accionVentas(nombre,'Ventas');
+    ver(S.view==='ventas'&&capa().innerText.includes('Cliente · '+nombre)&&filas().length===V.filter(v=>v.cliente==c.id).length,'ventas del cliente desde su ficha');
+    await clic('Ver todos los clientes');ver(filas().length===V.length,'vuelve a la lista completa');
+    await menu('Ventas','Cuentas por cobrar');await elegir('Saldo','Todos');
     const k=await excel('Descargar Excel');ver(k.n==='cuentas-por-cobrar'&&k.F.length===S.clientes.length&&k.H.includes('Días de mora'),'Excel de cuentas por cobrar');
-    await marcar('Incluir clientes sin saldo',false);
+    await elegir('Saldo','Con saldo');
+    await pestañaVentas('Transacciones');await elegir('Cliente',nombre);
+    const trans=await excel('Descargar Excel'),creditos=V.filter(v=>v.credito&&v.cliente==c.id);
+    ver(trans.n==='transacciones'&&trans.F.length===creditos.length&&filas().length===creditos.length&&creditos.every(v=>trans.F.some(f=>f[1]===v.num)),'una transacción por crédito del cliente');
+    await pestañaVentas('Cobros');await elegir('Cliente',nombre);
+    const pagos=await excel('Descargar Excel'),recibos=S.cobros.filter(p=>p.cliente==c.id);
+    ver(pagos.n==='cobros'&&pagos.F.length===recibos.length&&filas().length===recibos.length&&recibos.every(p=>pagos.F.some(f=>f[0]===p.num&&f.includes(p.estado))),'recibos vigentes y anulados del cliente');
+    await pestañaVentas('Cuentas');
   });
 };

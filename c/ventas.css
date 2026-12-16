@@ -82,5 +82,52 @@
   .v-tab :is(input,select):not(.v-nota){min-height:40px;height:40px;font-size:16px}
 }
 @media(min-width:601px){.v-tab td.r b{display:inline-block;line-height:32px}}
-.v-filtros>input[type=search]{flex:1 1 260px;width:auto}
-.v-filtros>select{flex:0 1 210px;width:auto}
+/* Listas de Ventas. Base de Compras (lcp) con casillas reales y tarjetas stack. */
+.vl-bar input[type=search]{width:auto;flex:1 1 245px;max-width:320px}
+.vl-bar .btn{white-space:nowrap}
+.vl-bar .btn:disabled{color:var(--mute);background:var(--soft);border-color:var(--line)}
+.tbl.vl-tabla{min-width:100%;width:100%}
+.tbl.vl-tabla td.ck input{width:16px;height:16px;min-height:0;margin:2px;accent-color:var(--water);cursor:pointer}
+.tbl.vl-tabla td.vl-texto{min-width:160px;max-width:290px;overflow-wrap:anywhere}
+.vl-tabla td.ln{overflow-wrap:anywhere}
+.vl-tabla td .hint{font-weight:500}
+.vl-tabla td .ch{white-space:nowrap}
+.vl-tabla td .eye{vertical-align:middle}
+.vl-tabla.lcp tbody.cg.sel>tr>td{background:var(--wbg)!important}
+.vl-det .tbl tfoot td,.vl-tabla tfoot td{text-align:right}
+.vl-det .tbl td{vertical-align:top}
+.vl-det .tbl td:not(.r){overflow-wrap:break-word}
+@media(min-width:601px){
+  .vl-scroll,.vl-det .scroll{max-height:max(340px,62vh)}
+  .vl-scroll th,.vl-det th{position:sticky;top:0;z-index:2}
+  .vl-tabla td.ck,.vl-tabla td.ey{position:sticky;z-index:1;background:var(--card)}
+  .vl-tabla td.ck{left:0}
+  .vl-tabla td.ey{right:0}
+  .vl-bar>.btn.sm{min-height:34px}
+}
+@media(max-width:600px){
+  .vl-bar:has(~ .vl-scroll .sel){
+    position:sticky;top:var(--chh,0);z-index:4;background:var(--bg);padding-block:6px;
+    max-height:35svh;overflow-y:auto;box-shadow:0 2px 0 var(--line)
+  }
+  .vl-bar input[type=search],.vl-bar+.clf select{max-width:100%}
+  .vl-bar+.clf select{flex:1 1 135px;min-width:0}
+  .vl-bar .btn,.vl-bar+.clf :is(.seg button,select,input:not([type=checkbox])),.vl-det .btn,.vl-tabla .btn,.vl-tabla .eye{min-height:42px}
+  .vl-bar .btn:disabled{display:none}
+  .vl-tabla .eye{min-width:42px}
+  .vl-scroll,.vl-det .scroll{overflow:visible}
+  .tbl.vl-tabla tbody.cg{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}
+  .tbl.vl-tabla tbody.cg td{grid-column:1/-1;white-space:normal;overflow-wrap:anywhere}
+  .tbl.vl-tabla tbody.cg td.ck{display:flex;grid-column:1;align-items:center;min-height:42px}
+  .tbl.vl-tabla tbody.cg td.ck::after{content:'Marcar';margin-left:6px;color:var(--mute)}
+  .tbl.vl-tabla tbody.cg.sel td.ck::after{content:'Seleccionada';color:var(--water);font-weight:700}
+  .tbl.vl-tabla td.ck input{height:22px;width:22px}
+  .tbl.vl-tabla tbody.cg td.ey{display:block;grid-column:2;grid-row:1}
+  .tbl.vl-tabla tbody.cg td:is(.ck,.ey,.ln,.lm)::before,.vl-tabla tfoot td::before,.vl-det tfoot td::before{content:none}
+  .tbl.vl-tabla tbody.cg td.ln{grid-column:1;text-align:left}
+  .tbl.vl-tabla tbody.cg td.lm{grid-column:2}
+  .tbl.vl-tabla tbody.cg td.cto{order:5}
+  .tbl.vl-tabla tbody.cg td:is(.lq,.lc,.ld){display:none}
+  .tbl.vl-tabla td .ch{white-space:normal}
+  .vl-det .tbl,.vl-det .tbl tbody:not(.cg),.vl-det .tbl tfoot{display:block;width:100%}
+}
