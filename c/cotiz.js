@@ -34,8 +34,8 @@ function cotGuardar(){
   if(f.cliente&&!c||!nombre||celD(cel).length<7)return toast('Completa el nombre y el celular del cliente.');
   if(!vFecha(d.fecha)||!vPlazo(d.validez)||!d.forma.trim())return toast('Revisa fecha, validez y forma de pago.');
   const id=d.id||++S.seq.id;
-  const cot={...d,id,num:'COT-'+pad(id),version:(d.version||0)+1,estado:'Vigente',hora:ahora(),
-    validez:+d.validez,venc:addD(d.fecha,+d.validez),usuario:vUsuario(),vendedor:f.vendedor,alm:f.alm,
+  const cot={...d,id,num:d.id?cotDe(d.id).num:'COT-'+pad(S.seq.cot=(S.seq.cot||0)+1),version:(d.version||0)+1,estado:'Vigente',hora:ahora(),
+    validez:+d.validez,venc:addD(d.fecha,+d.validez),usuario:d.id?cotDe(d.id).usuario:vUsuario(),vendedor:f.vendedor,alm:f.alm,
     cliente:f.cliente,nombre,cel,factura:f.factura,nit:f.nit,razon:f.razon,obs:f.obs,desc:f.desc,dm:f.dm,
     sub:k.sub,dg:k.dg,recargo:k.recargo,tasa:k.tasa,total:k.total,
     lines:k.lines.map(l=>({...l,lista:vPrecio(P(l.pid),f.alm,l.fac)}))};
@@ -259,7 +259,7 @@ function devRegistrar(v,m,r,permiso){
   const plan=vStock(v.alm,r.demanda,v.salidas);
   if(plan.error||plan.cambios.some(x=>x.q>0))return toast('Revisa las salidas de la venta.');
   // Sheets reconstruye el contador global solo con filas principales. Numerar dentro de la venta.
-  const id=pad(v.id)+'-'+((v.devols?.length||0)+1),d={id,num:'DEV-'+id,fecha:HOY,hora:ahora(),por:vUsuario(),solicito:permiso?.vendedor,
+  const n=(v.devols?.length||0)+1,id=pad(v.id)+'-'+n,d={id,num:'DEV-'+v.num.replace(/^V-/,'')+'-'+n,fecha:HOY,hora:ahora(),por:vUsuario(),solicito:permiso?.vendedor,
     motivo:m.motivo.trim(),lines:r.lines,total:r.total,abono:r.abono,saldo:r.saldo,dinero:r.dinero,met:r.dinero?m.met:''};
   vMover(v,plan,'DEV_VENTA',d.num);
   if(v.credito)v.saldo=r.saldo;

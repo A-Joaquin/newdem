@@ -11,7 +11,7 @@ const DEMO_CLAVES=['seq','provs','prods','pa','lotes','movs','cps','compras','pa
 function demoVaciar(){
   Object.assign(S,{clientes:[],ventas:[],cots:[],cotLista:null,cobros:[],cr:null,vCarros:{},reglasVenta:[],permisosVenta:[],vf:null});
   Object.assign(S,{drafts:[],ocs:[],cats:[],categs:[],marcas:[],prods:[],pa:{},lotes:[],movs:[],cps:[],compras:[],pagos:[],
-    seq:{id:0,cod:100000,c:0,ii:0,pago:0,mov:0,oc:0},view:'inicio',rol:'DUENO',alm:1,pid:null,cid:null,cf:null,pf:null});
+    seq:{id:0,cod:100000,c:0,ii:0,pago:0,mov:0,oc:0,v:0,cot:0,rc:0},view:'inicio',rol:'DUENO',alm:1,pid:null,cid:null,cf:null,pf:null});
   S.provs=[{id:++S.seq.id,n:'PROVEEDOR DESCONOCIDO',nit:'—',cel:'',dias:0,limite:0,anon:true}];
 }
 function demoCorrer(o,dias){

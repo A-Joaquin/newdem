@@ -215,7 +215,7 @@ A.crConfirmar=()=>{
   if(r.err||!c||!['DUENO','VENDEDOR'].includes(S.rol))return;
   const id=++S.seq.id,pagos={};
   for(const [k,p] of Object.entries(m.pagos))if(num(p.monto))pagos[k]={...p,monto:num(p.monto)};
-  S.cobros.push({id,num:'RC-'+pad(id),cliente:String(c.id),nombre:c.n,cel:c.cel||'',fecha:HOY,hora:ahora(),por:vNombre(vUsuario()),
+  S.cobros.push({id,num:'RC-'+pad(S.seq.rc=(S.seq.rc||0)+1),cliente:String(c.id),nombre:c.n,cel:c.cel||'',fecha:HOY,hora:ahora(),por:vNombre(vUsuario()),
     monto:r.recibido,pagos,reparto:r.reparto,estado:'VIGENTE'});
   r.reparto.forEach((l,i)=>{const v=r.L[i];v.saldo=l.saldo;v.cobros.push(id)});
   A.close();A.crVer({dataset:{id}});

@@ -245,6 +245,13 @@ document.addEventListener('keydown',e=>{
   if(!m&&['F4','F9'].includes(e.key)){
     e.preventDefault();if(e.key==='F4')A.vPagar();else A.vBuscar();render();
   }
+  const vq=/^vq-(\d+)$/.exec(e.target.id||'');
+  if(e.key==='Enter'&&vq){
+    e.preventDefault();
+    const sig=document.getElementById('vq-'+(+vq[1]+1));
+    if(sig){sig.focus();sig.select()}
+    return;
+  }
   if(e.key!=='Enter'||!['v-q','v-f9'].includes(e.target.id))return;
   e.preventDefault();
   const f=m||S.vf,L=vProductos(f.q),p=L.find(x=>String(x.cod)===f.q.trim())||(L.length===1&&L[0]);
@@ -270,11 +277,34 @@ function vLinea(l,i){
     <div class="v-flex"><span class="ch ${sem[0]}">${sem[1]}</span><span class="hint">Sugerido Bs ${fm(sug)}${vCostoVisible()?` · Costo Bs ${fm(l.costo)} · Margen ${fm(l.margen)} %`:''}</span></div>
     <div class="v-flex">${vCampo(b+'.nota',l.nota,'placeholder="Nota del ítem"')}<b>Bs ${fm(l.sub)}</b></div></div>`;
 }
+/* Cotizar y vender una cotización: una fila por producto para corregir cantidades de corrido. */
+function vCorta(l,i){
+  const p=P(l.pid),b='vf.lines.'+i,x=S.vf.lines[i],sug=vPrecio(p,S.vf.alm,l.fac),n=esc(l.n);
+  const bajo=l.margen<(PA(p.id,S.vf.alm)?.margen??p.margen)-.001;
+  const sem=l.bajo?['down','Bajo el costo']:bajo&&l.costo?['wait','Margen bajo']:null;
+  const ctl=(k,t,attr='')=>`<input data-b="${b}.${k}" value="${esc(x[k])}" aria-label="${t} · ${n}" inputmode="decimal" autocomplete="off" ${attr}>`;
+  const info=[num(x.pu)!==sug&&'Sugerido Bs '+fm(sug),vCostoVisible()&&`Costo Bs ${fm(l.costo)} · Margen ${fm(l.margen)} %`].filter(Boolean).join(' · ');
+  return `<tr><td><span class="hint">${l.cod}</span> <b>${n}</b>${sem?` <span class="ch ${sem[0]}">${sem[1]}</span>`:''}
+      ${info?`<span class="hint v-info">${info}</span>`:''}
+      <input class="v-nota" data-b="${b}.nota" value="${esc(x.nota)}" aria-label="Nota del ítem · ${n}" placeholder="+ Nota del ítem"></td>
+    <td data-t="Unidad"><select data-b="${b}.pres" data-on="vPres" data-i="${i}" aria-label="Presentación · ${n}">${opts([[-1,nmOf(S.unis,p.uni)],...p.pres.map((r,j)=>[j,r.n])],l.pres)}</select></td>
+    <td data-t="Cant.">${ctl('q','Cant.',`class="r" id="vq-${i}"`)}</td>
+    <td data-t="P.U.">${ctl('pu','P.U.','class="r"')}</td>
+    <td data-t="Desc."><div class="v-dsc">${ctl('desc','Desc.','class="r"')}<select data-b="${b}.dm" aria-label="Tipo de descuento · ${n}">${opts([['BS','Bs'],['PCT','%']],x.dm)}</select></div></td>
+    <td data-t="Total" class="r"><b>${fm(l.sub)}</b></td>
+    <td><button class="btn sm v-x" data-a="vQuitar" data-id="${i}" title="Quitar" aria-label="Quitar ${n}">×</button></td></tr>
+    ${x.cotizado!=null&&sug!==x.lista?`<tr class="v-aviso"><td colspan="7"><div class="note">Cambió el precio de lista de ${n}: de Bs ${fm(x.lista)} a Bs ${fm(sug)}. Cotizado en Bs ${fm(x.cotizado)}.
+      ${vBoton('cotPrecio',num(x.pu)===sug?'Volver al cotizado':'Usar precio actual',i)}</div></td></tr>`:''}`;
+}
+const vTablaCorta=k=>`<div class="v-tab-w"><table class="v-tab"><colgroup><col><col class="c-u"><col class="c-q"><col class="c-p"><col class="c-d"><col class="c-t"><col class="c-x"></colgroup>
+  <thead><tr><th>Producto</th><th>Unidad</th><th class="r">Cant.</th><th class="r">P.U.</th><th>Desc.</th><th class="r">Total</th><th aria-label="Quitar"></th></tr></thead>
+  <tbody>${k.lines.map(vCorta).join('')}</tbody></table></div>
+  <p class="hint">Enter en la cantidad pasa al producto siguiente.</p>`;
 function vCarrito(f,k){
-  const perm=vPermiso(f,k);
+  const perm=vPermiso(f,k),corta=f.cot||f.origen;
   return `<section class="sec g1 v-carrito">
-    <div class="v-flex"><b>Carrito · ${k.lines.length}</b>${vBoton('vReset',f.edit?'Cancelar edición':'Restablecer')}</div>
-    ${k.lines.map(vLinea).join('')||'<p class="empty">Elige productos o búscalos con F9.</p>'}
+    <div class="v-flex"><b>${corta?'Productos':'Carrito'} · ${k.lines.length}</b>${vBoton('vReset',f.edit?'Cancelar edición':'Restablecer')}</div>
+    ${k.lines.length?corta?vTablaCorta(k):k.lines.map(vLinea).join(''):'<p class="empty">Elige productos o búscalos con F9.</p>'}
     <div class="v-cant v-dos">${vDescuento('vf',f,'Descuento general')}${F('Observaciones',vCampo('vf.obs',f.obs))}</div>
     <label class="chk"><input type="checkbox" data-b="vf.factura" ${f.factura?'checked':''}> Con factura (+${fq(f.tasa??vReglas().tasa)} %)</label>
     ${f.factura?`<div class="g">${F('NIT o CI',vCampo('vf.nit',f.nit),{req:true})}${F('Razón social',vCampo('vf.razon',f.razon),{req:true})}${f.cot?'':F('N.º de factura',vCampo('vf.nf',f.nf,'placeholder="Puede llenarse después"'))}</div>`:''}
@@ -302,7 +332,7 @@ V.venta=()=>{
     ${vBoton('vFicha','+ Nuevo cliente')}<span class="hint">${c?(c.cel?'Cel. '+esc(c.cel)+'<br>':'')+crResumen(c):f.cot?'Nombre y celular requeridos':f.contacto?esc(f.contacto)+' · '+esc(f.cel):'Al contado'}</span>
     ${F('Vendedor',`<select data-b="vf.vendedor" ${vDueno()?'':'disabled'}>${opts([...new Set(['DUENO',...vUsuarios(),f.vendedor])].map(k=>[k,vNombre(k)]),f.vendedor)}</select>`)}</div>
     ${f.cot?cotCampos(f,c):f.origen?vError(k.error||vStock(f.alm,k.demanda).error):''}
-    <div class="v-pos">${vCatalogo(f)}${vCarrito(f,k)}</div>`;
+    <div class="v-pos${f.cot||f.origen?' v-ancho':''}">${vCatalogo(f)}${vCarrito(f,k)}</div>`;
 };
 A.vReset=()=>{const {edit,cot,origen}=S.vf;S.vf=null;if(cot||origen)go({view:'cotiz'});else if(edit)go({view:'ventas'})};
 
@@ -447,7 +477,7 @@ A.vConfirmar=()=>{
     if(monto>0)pagos[met]={...p,monto};
   }
   const id=o?.id||++S.seq.id,c=vCliente(f.cliente);
-  const v={id,num:o?.num||'V-'+pad(id),fecha:o?.fecha||HOY,hora:o?.hora||ahora(),usuario:o?.usuario||vUsuario(),
+  const v={id,num:o?.num||'V-'+pad(S.seq.v=(S.seq.v||0)+1),fecha:o?.fecha||HOY,hora:o?.hora||ahora(),usuario:o?.usuario||vUsuario(),
     vendedor:f.vendedor,alm:f.alm,estado:'VIGENTE',cliente:f.cliente,nombre:c?.n||f.contacto||'Cliente de mostrador',cel:c?.cel||f.cel||'',
     factura:f.factura,nit:f.factura?f.nit.trim():'',razon:f.factura?f.razon.trim():'',nf:f.factura?f.nf.trim():'',
     obs:f.obs,desc:f.desc,dm:f.dm,lines:k.lines,sub:k.sub,dg:k.dg,tasa:k.tasa,recargo:k.recargo,total:k.total,

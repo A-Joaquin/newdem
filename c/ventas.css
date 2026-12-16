@@ -54,3 +54,31 @@
   .fx-c>.cot-filtros>.f{display:none}
   .v-flex>.f{flex:1 1 140px}
 }
+
+/* Cotizar y vender una cotización: tabla compacta, una fila por producto */
+@media(min-width:1021px){.v-pos.v-ancho{grid-template-columns:minmax(0,1fr) minmax(620px,1.4fr)}}
+.v-tab-w{overflow-x:auto}
+.v-tab{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+.v-tab .c-u{width:88px}.v-tab .c-q{width:64px}.v-tab .c-p{width:76px}.v-tab .c-d{width:110px}.v-tab .c-t{width:78px}.v-tab .c-x{width:32px}
+.v-tab th{font-size:12px;font-weight:600;text-align:left;padding:4px 3px;border-bottom:1px solid var(--line)}
+.v-tab td{padding:5px 3px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+.v-tab .r,.v-tab input.r{text-align:right}
+.v-tab :is(input,select){width:100%;min-width:0;min-height:32px;height:32px;padding:3px 5px;font-size:13px}
+.v-tab .v-info{display:block}
+.v-tab .v-nota{display:block;min-height:22px;height:22px;margin-top:2px;padding:0 3px;font-size:12px;border:0;border-bottom:1px dashed var(--line);border-radius:0;background:transparent}
+.v-tab .v-nota:focus{border-bottom-color:var(--water)}
+.v-dsc{display:grid;grid-template-columns:minmax(0,1fr) 46px;gap:2px}
+.v-dsc select{padding-inline:2px}
+.v-x{padding:2px 8px}
+.v-tab .v-aviso td{padding-top:0}
+@media(max-width:600px){
+  .v-tab,.v-tab tbody{display:block}
+  .v-tab thead,.v-tab colgroup{display:none}
+  .v-tab tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 6px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .v-tab td{border:0;padding:0}
+  .v-tab td:first-child,.v-tab .v-aviso td{grid-column:1/-1}
+  .v-tab td[data-t]::before{content:attr(data-t);display:block;font-size:11px}
+  .v-tab td:last-child{align-self:end;justify-self:end}
+  .v-tab :is(input,select):not(.v-nota){min-height:40px;height:40px;font-size:16px}
+}
+@media(min-width:601px){.v-tab td.r b{display:inline-block;line-height:32px}}
