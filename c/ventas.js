@@ -764,7 +764,9 @@ function docVenta(m){
   if(m.met||m.preview)return {title:m.preview?'Comprobante':'Comprobante '+vMetodos[m.met]+' · '+v.num,html:`<article class="pdf"><img class="v-foto" src="${esc(m.preview?getp(m.preview):v.pagos[m.met]?.foto)}" alt="Comprobante"></article>`};
   const d=docModelo(m.entrega?'entrega':'venta',{...m,registro:v}),title=d.titulo+' '+d.num;
   const boton=vBoton('vFormato',m.entrega?'Nota de venta':'Nota de entrega');
-  const txt=[title+' · Mundo Riego',fd(v.fecha),v.nombre,...v.lines.map(l=>`${fq(l.q)} ${l.unidad} · ${l.n} · Bs ${fm(l.sub)}`),
-    'Descuento Bs '+fm(v.dg)+' · Recargo Bs '+fm(v.recargo),'Total Bs '+fm(v.total),v.credito?vPagoTexto(v):'',v.obs].filter(Boolean).join('\n');
+  /* la nota de entrega va sin precios, también por WhatsApp */
+  const txt=(m.entrega?[title+' · Mundo Riego',fd(v.fecha),v.nombre,...v.lines.map(l=>`${fq(l.q)} ${l.unidad} · ${l.n}`),v.obs]
+    :[title+' · Mundo Riego',fd(v.fecha),v.nombre,...v.lines.map(l=>`${fq(l.q)} ${l.unidad} · ${l.n} · Bs ${fm(l.sub)}`),
+    'Descuento Bs '+fm(v.dg)+' · Recargo Bs '+fm(v.recargo),'Total Bs '+fm(v.total),v.credito?vPagoTexto(v):'',v.obs]).filter(Boolean).join('\n');
   return {title,txt,cel:v.cel,wa:!an,...docPresentar(d,boton)};
 }
