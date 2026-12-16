@@ -120,30 +120,56 @@ function cotInicio(){
       ${L.map(c=>`<div>${vBoton('cotVer',c.num,c.id)} ${esc(c.nombre)} · ${esc(c.cel)} · ${fd(c.venc)}</div>`).join('')||'Sin vencimientos.'}</section>`:'')+
     (vDueno()&&S.cots.length?`<div class="v-flex"><b>Mes ${mes}</b>${cotIr}</div>`+cotConversion(S.cots.filter(c=>c.fecha.startsWith(mes))):'');
 }
-function cotFila(c){
-  const estado=cotEstado(c),v=vRegistro(c.venta);
-  return `<tr><td><b>${c.num}</b><br>${fd(c.fecha)} · ${esc(almN(c.alm))}<br>${esc(c.nombre)} · ${esc(c.cel)}
-    <details><summary>${sN(c.lines.length,'producto')}</summary>${c.lines.map(l=>`<div>${fq(l.q)} ${esc(l.unidad)} · ${esc(l.n)} · Bs ${fm(l.sub)}</div>`).join('')}</details></td>
-    <td><span class="ch ${estado==='Convertida'?'up':estado==='Vigente'?'wait':'down'}">${estado}</span>
-    <br>${sN(c.validez,'día')} · ${fd(c.venc)} ${cotProxima(c)?'<b>Por vencer</b>':''}${estado==='Vencida'?'<br><span class="hint">Edítala para renovarla</span>':''}
-    ${c.motivo?'<br>'+esc(c.motivo):''}${v?'<br>'+vBoton('vVer','Ver venta '+v.num,v.id)+(v.estado==='ANULADA'?' (anulada)':''):''}</td>
-    <td>${esc(c.ref)||'—'}<br>Garantía · ${esc(c.garantia)||'—'}<br>${esc(c.forma)}</td>
-    <td>${esc(vNombre(c.usuario))}<br>${esc(vNombre(c.vendedor))}</td><td class="r">${fm(c.total)}</td>
-    <td><div class="bar">${vBoton('cotVer','Ver PDF',c.id)}${vBoton('cotDuplicar','Duplicar',c.id)}
-    ${cotAbierta(c)?vBoton('cotEditar','Editar',c.id)+(estado==='Vigente'?vBoton('cotVender','Vender',c.id,'pri'):'')+vBoton('cotCerrar','Marcar perdida',c.id)+vBoton('cotAnular','Anular',c.id,'danger'):''}</div></td></tr>`;
+const cotTabs=[['vigentes','Vigentes','Vigente'],['vencidas','Vencidas','Vencida'],['convertidas','Convertidas','Convertida'],
+  ['perdidas','Perdidas','Perdida'],['anuladas','Anuladas','Anulada']];
+function cotFiltradas(g){
+  const estado=cotTabs.find(([k])=>k===g.tab)[2];
+  const rango=S.cots.filter(c=>vlFecha(g,c.fecha)&&(!g.vendedor||g.vendedor===c.vendedor)).sort(crOrden).reverse();
+  const L=rango.filter(c=>cotEstado(c)===estado&&(!g.proxima||cotProxima(c))&&(!g.cliente||g.cliente===cotClave(c))&&
+    (!g.q||vlTexto(g.q,[...vlDocumento(c),c.ref,c.garantia,c.forma,vRegistro(c.venta)?.num])));
+  return {rango,L};
 }
+const cotClave=c=>String(c.cliente||'mostrador:'+c.nombre+' '+c.cel);
+function cotTiempo(c){
+  if(!cotAbierta(c))return '';
+  const dias=diasEntre(HOY,c.venc);
+  if(dias<0)return 'Vencida hace '+sN(-dias,'día');
+  return dias?'Vence en '+sN(dias,'día'):'Vence hoy';
+}
+function cotFila(c,g){
+  const estado=cotEstado(c),v=vRegistro(c.venta),vence=estado==='Vencida';
+  const izq=vlTd('<b>'+c.num+'</b>'+vlNota(almN(c.alm)),'nw')+
+    vlTd(`<span class="ch ${estado==='Convertida'?'up':estado==='Vigente'?'wait':'down'}">${estado}</span>${vlNota(c.motivo)}`)+
+    vlTd(fd(c.fecha)+vlNota('Registro · '+c.hora),'nw')+
+    vlTd(`${sN(c.validez,'día')} · <b>${fd(c.venc)}</b><div>${cotTiempo(c)}</div>
+      ${vence?'Edítala para renovarla':cotProxima(c)?'<span class="ch wait">Por vencer</span>':''}`,'nw'+(vence?' cq-vx':''))+
+    vlTd(v?vBoton('vVer',v.num,v.id)+vlNota(fd(v.fecha))+(v.estado==='ANULADA'?'Anulada':''):'—')+
+    vlTd(vlFicha(c),'vl-texto')+vlTd(fm(c.recargo)+vlNota(c.factura?'Con factura':'Sin factura'),'r')+vlTd(esc(c.forma));
+  const der=vlBs(c.sub)+vlBs(c.dg)+vlTd('<b>'+fm(c.total)+'</b>','r cto')+vlTd(esc(c.ref))+vlTd(esc(c.garantia))+
+    vlTd(esc(vNombre(c.usuario))+vlNota(vNombre(c.vendedor)))+vlOjo('cotVer',c);
+  return vlFila('cotLista',g,c,izq,der,vlLineas(g,c));
+}
+A.cotExcel=()=>vCsv('cotizaciones',['N.º','Almacén','Estado','Motivo','Hora de registro','Fecha','Validez (días)','Vence','Plazo','N.º venta','Fecha venta',
+  'Código','Cliente','NIT/CI','Razón social','Celular','Factura','Impuesto','Forma de pago',...vlCabExcel,'Subtotal','Descuento','Total','Referencia','Garantía','Cotizó','Vendedor'],
+  cotFiltradas(S.cotLista).L.map(c=>{
+    const v=vRegistro(c.venta);
+    return [c.num,almN(c.alm),cotEstado(c),c.motivo,c.hora,c.fecha,c.validez,c.venc,cotTiempo(c),v?.num,v?.fecha,...vlIdentidad(c),c.factura?'Sí':'No',
+      vNum(c.recargo),c.forma,...vlProdExcel(c),vNum(c.sub),vNum(c.dg),vNum(c.total),c.ref,c.garantia,vNombre(c.usuario),vNombre(c.vendedor)];
+  }));
 V.cotiz=()=>{
-  const g=S.cotLista||={q:'',estado:'',desde:'',hasta:'',vendedor:''};
-  const rango=S.cots.filter(c=>(!g.desde||c.fecha>=g.desde)&&(!g.hasta||c.fecha<=g.hasta)&&(!g.vendedor||g.vendedor===c.vendedor)).sort(crOrden).reverse();
-  const L=rango.filter(c=>(!g.estado||(g.estado==='Por vencer'?cotProxima(c):cotEstado(c)===g.estado))&&
-    norm([c.num,c.nombre,c.cel,c.ref,...c.lines.map(l=>l.n)].join(' ')).includes(norm(g.q)));
-  return `<div class="ph"><h1>Cotizaciones</h1>${vBoton('cotNueva','+ Nueva cotización','','pri')}</div>
-    <div class="bar cot-filtros">${vCampo('cotLista.q',g.q,'type="search" placeholder="Número, cliente, referencia o producto"')}
-    ${F('Estado',`<select data-b="cotLista.estado">${opts(['Vigente','Por vencer','Vencida','Convertida','Perdida','Anulada'].map(s=>[s,s]),g.estado,'Todos')}</select>`)}
-    ${F('Vendedor',`<select data-b="cotLista.vendedor">${opts([...new Set(S.cots.map(c=>c.vendedor))].map(k=>[k,vNombre(k)]),g.vendedor,'Todos')}</select>`)}
-    ${F('Desde',vCampo('cotLista.desde',g.desde,'type="date"'))}${F('Hasta',vCampo('cotLista.hasta',g.hasta,'type="date"'))}</div>
-    ${g.hasta&&g.desde>g.hasta?vError('Revisa el rango de fechas.'):vDueno()?cotConversion(rango):''}
-    ${crTabla(['Cotización y cliente','Estado y validez','Referencia y condiciones','Cotizó / vendedor','Total Bs','Acciones'],L.map(cotFila))}`;
+  const g=S.cotLista||=vlBase(),{rango,L}=cotFiltradas(g),p='cotLista';
+  const c=vlElegida(g,L),id=c?.id,abierta=cotAbierta(c)&&cotRol(),v=vRegistro(c?.venta);
+  const tabs=vlTabs(p,g,cotTabs.map(([k,t,e])=>[k,t,S.cots.filter(c=>cotEstado(c)===e).length]));
+  const clientes=new Map(S.cots.map(c=>[cotClave(c),c.nombre+' · '+(c.cliente||c.cel)]));
+  const barra=`<div class="tbar vl-bar">${vlBot('cotNueva','+ Nueva cotización','',cotRol(),'pri')}${vlBot('cotVer','Ver',id)}
+    ${vlBot('cotEditar','Editar',id,abierta)}${vlBot('cotDuplicar','Duplicar',id,id&&cotRol())}${vlBot('cotVender','Vender',id,abierta&&cotEstado(c)==='Vigente')}
+    ${vlBot('vVer','Ver venta',v?.id)}${vlBot('cotCerrar','Marcar perdida',id,abierta)}${vlBot('cotAnular','Anular',id,abierta,'danger')}
+    ${vlBuscar(p,g,'Número, cliente, referencia o producto',true)}</div>
+    <div class="bar clf">${vlPeriodo(p,g)}${vlPersonas(p,g,S.cots)}${vlSelect(p,'cliente',g,'Cliente',[...clientes],'Todos los clientes')}
+    ${g.tab==='vigentes'?vlCheck(p+'.proxima',g.proxima,'Por vencer'):''}</div>`;
+  return vlTitulo('Cotizaciones','una cotización','cotExcel')+tabs+barra+(vDueno()?cotConversion(rango):'')+
+    vlTabla(['N.º','Estado','Fecha · Registro','Validez · Vence','Venta','Cliente','#Impuesto','Forma de pago',...vlDet(g),
+      '#Subtotal','#Descuento','#Total Bs','Referencia','Garantía','Cotizó · Vendedor','Ver'],L.map(c=>cotFila(c,g)));
 };
 function docCot(m){
   const c=cotDe(m.id),cl=vCliente(c.cliente),title='COTIZACIÓN '+c.num;

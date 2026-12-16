@@ -44,7 +44,7 @@ async function muCotizar({cliente,items,validez,ref,garantia}){
   ver(true,`${c.num} · ${cliente} · Bs ${fm(c.total)} · vence ${c.venc}`);return c;
 }
 async function muCobrar(cliente,monto,qr){
-  await menu('Ventas','Cuentas por cobrar');await clic('Cobrar',{en:fila(cliente)});
+  await menu('Ventas','Cuentas por cobrar');await marcarFila(cliente);await clic('Cobrar',{en:capa().querySelector('.vl-bar')});
   if(qr){await escribir('Efectivo','0');await escribir('QR',String(monto));await escribir('Banco · QR',qr[0]);await escribir('N.º comprobante QR',qr[1])}
   else await escribir('Efectivo',String(monto));
   await clic('Confirmar cobro');const p=S.cobros.at(-1);await clic('Cerrar');ver(true,`${p.num} · ${cliente} · Bs ${fm(p.monto)}`);
@@ -90,7 +90,7 @@ FASES[12]=async()=>{
     await muVender({cliente:'Vivero Las Flores',items:[[MU.got,100],[MU.codo,10]],credito:true});
     await muCobrar('Agropecuaria San Benito',400);
     const c=await muCotizar({cliente:'Riegos Tiquipaya',items:[[MU.asp,10]],validez:10,ref:'Cancha municipal'});
-    await menu('Ventas','Cotizaciones');await clic('Marcar perdida',{en:fila(c.num)});
+    await menu('Ventas','Cotizaciones');await marcarFila(c.num);await clic('Marcar perdida',{en:capa().querySelector('.vl-bar')});
     await elegir('Motivo de pérdida','Precio');await escribir('Detalle','Consiguió más barato en otra tienda');await clic('Confirmar pérdida');
     ver(c.estado==='Perdida',c.num+' perdida');
   });
@@ -99,13 +99,13 @@ FASES[12]=async()=>{
 FASES[13]=async()=>{
   await caso('M6','Cotización convertida a crédito con adelanto',async()=>{
     const c=muCot('Constructora Andina');
-    await menu('Ventas','Cotizaciones');await clic('Vender',{en:fila(c.num)});await clic('Realizar venta');
+    await menu('Ventas','Cotizaciones');await marcarFila(c.num);await clic('Vender',{en:capa().querySelector('.vl-bar')});await clic('Realizar venta');
     await marcar('Pago posterior');await escribir('Efectivo','500');await clic('Confirmar venta');await clic('Cerrar');
     ver(c.estado==='Convertida',c.num+' convertida en '+S.ventas.at(-1).num+' · saldo '+fm(S.ventas.at(-1).saldo));
   });
   await caso('M7','Devolución a crédito',async()=>{
     const v=muVenta('Hacienda El Paso');
-    await menu('Ventas','Ventas');await clic('Devolver',{en:fila(v.num)});await escribir('Cantidad a devolver','1');
+    await menu('Ventas','Ventas');await marcarFila(v.num);await clic('Devolver',{en:capa().querySelector('.vl-bar')});await escribir('Cantidad a devolver','1');
     await escribir('Motivo de devolución','Le sobró un aspersor');await clic('Confirmar devolución');await clic('Cerrar');
     ver(v.devols?.length===1,v.devols?.[0]?.num+' · saldo '+fm(v.saldo));
   });
@@ -121,7 +121,7 @@ FASES[14]=async()=>{
     await muOperador('Vendedor','Rosa');await muVender({items:[[MU.codo,12],[MU.peg,1]]});
     await muOperador('Vendedor','José','Tienda Quillacollo');await muVender({items:[[MU.man,50]]});await muOperador('Dueño');
     const v=await muVender({items:[[MU.tubo,2]]});
-    await menu('Ventas','Ventas');await clic('Anular',{en:fila(v.num)});await escribir('Motivo de anulación','Se registró dos veces');
+    await menu('Ventas','Ventas');await marcarFila(v.num);await clic('Anular',{en:capa().querySelector('.vl-bar')});await escribir('Motivo de anulación','Se registró dos veces');
     await clic('Confirmar anulación');ver(v.estado==='ANULADA',v.num+' anulada');
   });
   await caso('M10','Cobro y cotizaciones vigentes',async()=>{

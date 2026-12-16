@@ -111,71 +111,126 @@ A.crUnirDo=()=>{
   S.vCliQ='';S.cr=null;A.close();toast('Clientes unidos.');
 };
 
-/* Listas y detalle. Los filtros de Pagos no limitan el historial del cliente. */
-const crFiltros=()=>S.cr||(S.cr={tab:'cuentas',q:'',desde:'',hasta:'',todos:false});
+/* La consulta del cliente siempre incluye su historial completo. */
+const crNuevo=tab=>({...vlBase(),tab,situacion:tab==='cuentas'?'con':''});
+const crFiltros=()=>S.cr||=crNuevo('cuentas');
+A.crTab=t=>{S.cr=crNuevo(t.dataset.id)};
 A.crDetalle=t=>{
-  const g=crFiltros();
-  g.id=t.dataset.id;g.venta='';
+  Object.assign(crFiltros(),{id:t.dataset.id,venta:'',vista:'todos',sel:''});
   if(S.view!=='cxc')go({view:'cxc'});
 };
-A.crFiltrar=t=>crFiltros().venta=t.dataset.id;
-A.crTab=t=>{const g=crFiltros();g.tab=t.dataset.id;g.id='';g.q=''};
-const crTabla=(cab,filas)=>`<div class="scroll"><table class="tbl stack"><thead><tr>${cab.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
-  <tbody>${filas.join('')||`<tr><td class="empty" colspan="${cab.length}">Sin registros.</td></tr>`}</tbody></table></div>`;
-const crAcciones=x=>`<div class="bar">${x.saldo?vBoton('crCobrar','Cobrar',x.c.id,'pri'):''}${vBoton('crEstado','Estado de cuenta',x.c.id)}</div>`;
+A.crFiltrar=t=>Object.assign(crFiltros(),{venta:t.dataset.id,sel:''});
+A.crVista=t=>Object.assign(crFiltros(),{vista:t.dataset.v,venta:'',sel:''});
+const crTabla=(cab,filas,pie='')=>`<div class="scroll"><table class="tbl stack"><thead><tr>${cab.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+  <tbody>${filas.join('')||`<tr><td class="empty" colspan="${cab.length}">Sin registros.</td></tr>`}</tbody>
+  ${pie?`<tfoot><tr><td colspan="${cab.length}">${pie}</td></tr></tfoot>`:''}</table></div>`;
+const crSituacion=(g,x)=>!g.situacion||!!x.saldo===(g.situacion==='con');
+const crFiltroSaldo=g=>vlSelect('cr','situacion',g,'Saldo',[['con','Con saldo'],['sin','Sin saldo']],'Todos');
+const crVence=v=>crMora(v)?`<span class="cq-vx">${fd(v.venc)}<br>${sN(crMora(v),'día')} de mora</span>`:fd(v.venc);
+const crNota=v=>v.inicial?esc(v.num):vBoton('vVer',v.num,v.id);
+const crNumFact=v=>v?.nf||(v?.factura?'Pendiente':'—');
+const crEstadoVenta=v=>!v.saldo?'Pagada':crMora(v)?'Vencida':'Pendiente';
+const crFuncionarios=(g,v)=>v&&(!g.vendedor||v.vendedor===g.vendedor)&&(!g.alm||v.alm==g.alm);
+function crFiltradas(g){
+  if(g.tab==='cuentas')return crCuentas().filter(x=>crSituacion(g,x)&&vlTexto(g.q,vlDatos(x.c)));
+  if(g.tab==='trans')return S.ventas.filter(v=>v.estado==='VIGENTE'&&v.credito&&vlFecha(g,v.fecha)&&crSituacion(g,v)&&
+    crFuncionarios(g,v)&&(!g.usuario||g.usuario===v.usuario)&&(!g.cliente||v.cliente==g.cliente)&&
+    (!g.q||vlTexto(g.q,[...vlDocumento(v),v.nf,fd(v.venc),crEstadoVenta(v)]))).sort(crOrden).reverse();
+  const ventas=new Map(S.ventas.map(v=>[v.id,v]));
+  return S.cobros.filter(p=>vlFecha(g,p.fecha)&&(!g.usuario||p.por===g.usuario)&&(!g.cliente||p.cliente==g.cliente)&&(!g.met||p.pagos[g.met]))
+    .map(p=>({...p,docs:p.reparto.map(l=>ventas.get(l.id))}))
+    .filter(p=>(!g.vendedor&&!g.alm||p.docs.some(v=>crFuncionarios(g,v)))&&
+      (!g.q||vlTexto(g.q,[...vlDatos(vCliente(p.cliente)),p.num,p.nombre,p.por,p.motivo,p.estado,fd(p.fecha),vPagoTexto(p),
+        ...p.reparto.map(l=>l.num),...p.docs.flatMap(v=>v?[v.nf,vNombre(v.vendedor),almN(v.alm)]:[])])))
+    .sort(crOrden).reverse();
+}
 V.cxc=()=>{
   const g=crFiltros(),c=vCliente(g.id);
   if(c)return crDetalle(crCuenta(c),g);
-  const pagos=g.tab==='pagos';
-  return `<div class="ph"><h1>Cuentas por cobrar</h1><div class="acts">${vBoton('crExcel','Descargar Excel')}${vBoton('crInforme','Informe de deudores')}</div></div>
-    <div class="tabs">${[['cuentas','Cuentas por cobrar'],['pagos','Pagos']].map(([k,n])=>`<button class="${g.tab===k?'on':''}" data-a="crTab" data-id="${k}">${n}</button>`).join('')}</div>
-    <div class="bar">${vCampo('cr.q',g.q,'type="search" placeholder="Cliente, NIT o celular"')}
-    ${pagos?F('Desde',vCampo('cr.desde',g.desde,'type="date"'))+F('Hasta',vCampo('cr.hasta',g.hasta,'type="date"')):
-    `<label class="chk"><input type="checkbox" data-b="cr.todos" ${g.todos?'checked':''}> Incluir clientes sin saldo</label>`}</div>
-    ${pagos?crPagos(g):crLista(g)}`;
+  const L=crFiltradas(g),cuentas=g.tab==='cuentas',trans=g.tab==='trans',sel=vlElegida(g,L);
+  const id=cuentas?sel?.c.id:sel?.cliente;
+  const acciones=cuentas?crAcciones(id,sel?.saldo):trans?vlBot('crDetalle','Ver detalle',id)+vlBot('vVer','Ver venta',sel?.id)+vlBot('crVenta','Cobrar',sel?.id,sel?.saldo):crAccionesPago(sel);
+  const filtros=cuentas?crFiltroSaldo(g):vlPeriodo('cr',g)+vlPersonas('cr',g,S.ventas)+vlCliente('cr',g)+vlAlm('cr',g)+
+    (trans?vlPersonas('cr',g,S.ventas,'usuario')+crFiltroSaldo(g):
+      vlSelect('cr','usuario',g,'Usuario / cajero',[...new Set(S.cobros.map(p=>p.por))].map(n=>[n,n]),'Todos los usuarios')+
+      vlSelect('cr','met',g,'Método',Object.entries(vMetodos),'Todos los métodos'));
+  return vlTitulo('Cuentas por cobrar',cuentas?'un cliente':trans?'una venta':'un cobro','crExcel')+
+    vlTabs('cr',g,[['cuentas','Cuentas'],['trans','Transacciones'],['pagos','Cobros']])+
+    `<div class="tbar vl-bar">${acciones}${vlBuscar('cr',g,cuentas?'Código, cliente, NIT o celular':'Cliente, venta o comprobante…')}</div>
+    <div class="bar clf">${filtros}</div>`+(cuentas?crLista(g,L):trans?crTrans(g,L):crPagos(g,L));
 };
-const crFiltradas=g=>crCuentas().filter(x=>(g.todos||x.saldo)&&norm(crIdentidad(x.c)).includes(norm(g.q)));
-A.crExcel=()=>vCsv('cuentas-por-cobrar',['Cliente','Celular','NIT/CI','Saldo','Vencido','Días de mora','Último cobro','Límite'],
-  crFiltradas(crFiltros()).map(x=>[x.c.n,x.c.cel,x.c.nit,vNum(x.saldo),vNum(x.vencido),x.dias,x.ultimo||'',vNum(vLimite(x.c))]));
-function crLista(g){
-  const L=crFiltradas(g);
+const crAcciones=(id,saldo)=>vlBot('crDetalle','Ver detalle',id)+vlBot('crEstado','Estado de cuenta',id)+vlBot('crCobrar','Cobrar',id,saldo,'pri');
+const crAccionesPago=p=>vlBot('crVer','Ver recibo',p?.id)+vlBot('crAnular','Anular',p?.id,vDueno()&&p?.estado==='VIGENTE','danger');
+function crLista(g,L){
   return `<div class="cq-res">Saldo <b>Bs ${fm(crSuma(L))}</b><span class="cq-vx">Vencido <b>Bs ${fm(crSuma(L,'vencido'))}</b></span></div>`+
-    crTabla(['Cliente','Saldo Bs','Vencido Bs','Días de mora','Último cobro','Límite Bs','Acciones'],L.map(x=>`<tr>
-      <td><button class="lnk" data-a="crDetalle" data-id="${x.c.id}">${esc(x.c.n)}</button><br>${esc(x.c.cel)}</td>
-      <td class="r"><b>${fm(x.saldo)}</b></td><td class="r">${fm(x.vencido)}</td><td>${x.dias?`<span class="ch down">${sN(x.dias,'día')}</span>`:'—'}</td>
-      <td>${fd(x.ultimo)}</td><td class="r">${fm(vLimite(x.c))}</td><td>${crAcciones(x)}</td></tr>`));
+    vlTabla(['Código','Cliente','Razón social','NIT/CI','Dirección','Celular','#Límite Bs · plazo','#Saldo Bs','#Vencido Bs','Días de mora','Último cobro','Ver'],
+      L.map(({c,saldo,vencido,dias,ultimo})=>vlFila('cr',g,c,vlTd(c.id)+vlTd('<b>'+esc(c.n)+'</b>')+vlTd(esc(c.razon))+vlTd(esc(c.nit))+
+        vlTd(esc(c.dir))+vlTd(esc(c.cel))+vlLimite(c)+vlTd('<b>'+fm(saldo)+'</b>','r')+vlBs(vencido)+
+        vlTd(dias?`<span class="ch down">${sN(dias,'día')}</span>`:'—')+vlTd(fd(ultimo))+vlOjo('crDetalle',c))));
 }
-function crPagos(g){
-  if(g.desde&&g.hasta&&g.desde>g.hasta)return vError('Revisa el rango de fechas.');
-  const L=S.cobros.filter(p=>(!g.desde||p.fecha>=g.desde)&&(!g.hasta||p.fecha<=g.hasta)&&
-    norm(crIdentidad(vCliente(p.cliente))+' '+p.num).includes(norm(g.q))).sort(crOrden).reverse();
+function crTrans(g,L){
+  return vlTabla(['Fecha','N.º venta','N.º factura','Usuario','Vendedor','Código','Cliente','Razón social','Dirección','Celular',
+    '#Total','#Adelanto','#Cobrado','#Devuelto','#Saldo Bs','Vence','Estado'],L.map(v=>{
+    const c=vCliente(v.cliente);
+    return vlFila('cr',g,v,vlTd(fd(v.fecha))+vlTd(crNota(v))+vlTd(esc(crNumFact(v)))+vlTd(esc(vNombre(v.usuario)))+vlTd(esc(vNombre(v.vendedor)))+
+      vlTd(esc(v.cliente))+vlTd(esc(v.nombre))+vlTd(esc(v.razon||c?.razon))+vlTd(esc(c?.dir))+vlTd(esc(v.cel||c?.cel))+
+      vlBs(v.total)+vlBs(vAdelanto(v))+vlBs(crCobrado(v))+vlBs(vDevuelto(v))+vlTd('<b>'+fm(v.saldo)+'</b>','r')+vlTd(crVence(v),'nw')+
+      vlTd(`<span class="ch ${!v.saldo?'up':crMora(v)?'down':'wait'}">${crEstadoVenta(v)}</span>`));
+  }),`Saldo total Bs ${fm(crSuma(L))}`);
+}
+const crMetodos=p=>Object.entries(p.pagos).map(([k,x])=>vMetodos[k]+' '+fm(x.monto)).join(' + ');
+const crVendedores=p=>[...new Set(p.docs.filter(Boolean).map(v=>vNombre(v.vendedor)))].join(' · ');
+const crComprobante=p=>esc(vlBanco(p))+vlFotos(p,'crFoto');
+const crEstadoPago=p=>p.estado==='ANULADO'?'<span class="ch down">Anulado</span>'+vlNota(p.motivo):'<span class="ch up">Vigente</span>';
+const crNotas=(p,docs)=>p.reparto.map((l,i)=>docs[i]?crNota(docs[i]):esc(l.num)).join(' ');
+const crTotalPagos=L=>crSuma(L.filter(p=>p.estado==='VIGENTE'),'monto');
+function crPagos(g,L){
   const vig=L.filter(p=>p.estado==='VIGENTE');
-  return `<div class="cq-res"><b>Total Bs ${fm(crSuma(vig,'monto'))}</b>${Object.entries(vMetodos).map(([k,t])=>
-    `<span>${t} Bs ${sumF(vig,p=>p.pagos[k]?.monto)}</span>`).join('')}</div>`+crTablaPagos(L,true);
+  return `<div class="cq-res"><b>Total Bs ${fm(crTotalPagos(L))}</b>${Object.entries(vMetodos).map(([k,t])=>
+    `<span>${t} Bs ${sumF(vig,p=>p.pagos[k]?.monto)}</span>`).join('')}</div>`+
+    vlTabla(['N.º recibo','Fecha emisión','Fecha y hora','Ventas','Cliente','Razón social','Usuario','Vendedor','Método','Banco y comprobante',
+      '#Saldo anterior','#Pago Bs','#Saldo actual','Estado'],L.map(p=>{
+      const c=vCliente(p.cliente);
+      return vlFila('cr',g,p,vlTd('<b>'+p.num+'</b>','nw')+vlTd(fd(p.fecha))+vlTd(vRegistroLista(p),'nw')+vlTd(crNotas(p,p.docs))+
+        vlTd(vBoton('crDetalle',esc(p.nombre),p.cliente))+vlTd(esc(c?.razon))+vlTd(esc(p.por))+vlTd(esc(crVendedores(p)))+
+        vlTd(crMetodos(p))+vlTd(crComprobante(p))+vlBs(crSuma(p.reparto,'ant'))+vlTd('<b>'+fm(p.monto)+'</b>','r')+vlBs(crSuma(p.reparto))+vlTd(crEstadoPago(p)));
+    }));
 }
-function crTablaPagos(L,cliente){
-  return crTabla(['Recibo','Pago','Acciones'],L.map(p=>{
-    const an=p.estado==='ANULADO';
-    return `<tr class="${an?'v-an':''}"><td><b>${p.num}</b> · ${fd(p.fecha)} ${p.hora}<br>${esc(p.por)}
-      ${cliente?'<br>'+vBoton('crDetalle',esc(p.nombre),p.cliente):''}</td>
-      <td><b>Bs ${fm(p.monto)}</b><br>${esc(vPagoTexto(p))}
-      ${an?`<br>Anulado · ${esc(p.motivo)}`:''}
-      ${Object.entries(p.pagos).filter(([,x])=>x.foto).map(([met])=>`<button class="lnk" data-a="crFoto" data-id="${p.id}" data-met="${met}">Comprobante ${vMetodos[met]}</button>`).join('')}</td>
-      <td>${vBoton('crVer','Ver',p.id)} ${!an&&vDueno()?vBoton('crAnular','Anular',p.id,'danger'):''}</td></tr>`;
-  }));
-}
+A.crExcel=()=>{
+  const g=crFiltros(),L=crFiltradas(g);
+  if(g.tab==='cuentas')return vCsv('cuentas-por-cobrar',['Código','Cliente','Razón social','NIT/CI','Dirección','Celular','Límite','Días','Saldo','Vencido','Días de mora','Último cobro'],
+    L.map(({c,saldo,vencido,dias,ultimo})=>[c.id,c.n,c.razon,c.nit,c.dir,c.cel,vNum(vLimite(c)),vDias(c),vNum(saldo),vNum(vencido),dias,ultimo]));
+  if(g.tab==='trans')return vCsv('transacciones',['Fecha','N.º venta','N.º factura','Usuario','Vendedor','Código','Cliente','Razón social','Dirección','Celular',
+    'Total','Adelanto','Cobrado','Devuelto','Saldo','Vence','Días de mora','Estado'],L.map(v=>{
+      const c=vCliente(v.cliente);
+      return [v.fecha,v.num,crNumFact(v),vNombre(v.usuario),vNombre(v.vendedor),v.cliente,v.nombre,v.razon||c?.razon,c?.dir,v.cel||c?.cel,
+        vNum(v.total),vNum(vAdelanto(v)),vNum(crCobrado(v)),vNum(vDevuelto(v)),vNum(v.saldo),v.venc,crMora(v),crEstadoVenta(v)];
+    }));
+  vCsv('cobros',['N.º recibo','Fecha emisión','Fecha y hora','Ventas','Cliente','Razón social','Usuario','Vendedor','Método','Banco y comprobante',
+    'Saldo anterior','Pago','Saldo actual','Estado','Motivo'],L.map(p=>[p.num,p.fecha,vRegistroLista(p),p.reparto.map(l=>l.num).join(' · '),p.nombre,
+    vCliente(p.cliente)?.razon,p.por,crVendedores(p),crMetodos(p),vlBanco(p),vNum(crSuma(p.reparto,'ant')),vNum(p.monto),vNum(crSuma(p.reparto)),p.estado,p.motivo]));
+};
 function crDetalle(x,g){
-  const L=x.pagos.filter(p=>!g.venta||p.reparto.some(l=>l.id==g.venta));
-  return `<div class="ph"><div><h1>${esc(x.c.n)}</h1>${esc(x.c.cel)} · ${crResumen(x.c,x)}</div>
-    ${vBoton('crTab','Volver a cuentas','cuentas')}${crAcciones(x)}</div>
-    <div class="cq-2"><section class="cq-pn"><div class="v-flex"><h2>Transacciones</h2>
-    <label class="chk"><input type="checkbox" data-b="cr.conSaldo" ${g.conSaldo?'checked':''}> Solo con saldo</label></div>
-    ${crTabla(['Venta','Vence','Saldo Bs','Acciones'],x.deudas.filter(v=>!g.conSaldo||v.saldo).map(v=>`<tr><td>${v.inicial?v.num:vBoton('vVer',v.num,v.id)}<br>${fd(v.fecha)} · Bs ${fm(v.total)}</td>
-      <td>${fd(v.venc)}${crMora(v)?`<br><span class="cq-vx">${sN(crMora(v),'día')} de mora</span>`:''}</td><td>${fm(v.saldo)}</td>
-      <td>${v.saldo?crBotonVenta(x.c,v):''} ${vBoton('crFiltrar','Ver pagos',v.id,g.venta==v.id?'pri':'')}</td></tr>`))}</section>
-    <section class="cq-pn"><h2>Pagos ${g.venta?vBoton('crFiltrar','Ver todos'):''}</h2>${crTablaPagos(L,false)}</section></div>`;
+  const c=x.c,D=x.deudas.filter(v=>g.vista==='todos'||!!v.saldo===(g.vista==='con'));
+  const L=x.pagos.filter(p=>!g.venta||p.reparto.some(l=>l.id==g.venta)),sel=vlElegida(g,L);
+  const ventas=crTabla(['Fecha y hora','Vence','Venta','N.º factura','Total','Pagado','Devuelto','Saldo','Acciones'],D.map(v=>
+    `<tr>${vlTd(vRegistroLista(v))}${vlTd(crVence(v))}${vlTd(crNota(v))}${vlTd(esc(crNumFact(v)))}
+      ${vlBs(v.total)}${vlBs(r2(vAdelanto(v)+crCobrado(v)))}${vlBs(vDevuelto(v))}${vlBs(v.saldo)}
+      <td>${v.saldo?crBotonVenta(c,v):''} ${vBoton('crFiltrar','Ver cobros',v.id,g.venta==v.id?'pri':'')}</td></tr>`),`Saldo total Bs ${fm(crSuma(D))}`);
+  const cobros=vlTabla(['N.º recibo','Fecha y hora','N.º factura','Ventas','Método','#Pago Bs','Comprobante','Usuario','Estado'],L.map(p=>{
+    const docs=p.reparto.map(l=>vRegistro(l.id)),parte=p.reparto.find(l=>l.id==g.venta);
+    return vlFila('cr',g,p,vlTd(p.num,'nw')+vlTd(vRegistroLista(p))+vlTd(docs.map(v=>esc(crNumFact(v))).join('<br>'))+
+      vlTd(crNotas(p,docs))+vlTd(crMetodos(p))+vlTd(fm(parte?.monto??p.monto)+(parte&&parte.monto!==p.monto?vlNota('Recibo '+fm(p.monto)) :''),'r')+
+      vlTd(crComprobante(p))+vlTd(esc(p.por))+vlTd(crEstadoPago(p)));
+  }),`Total cobrado Bs ${fm(g.venta?crSuma(L.filter(p=>p.estado==='VIGENTE').map(p=>p.reparto.find(l=>l.id==g.venta)),'monto'):crTotalPagos(L))}`);
+  return `<div class="ph"><div><h1>Cliente ${c.id} · ${esc(c.n)} · ${esc(c.tipo||'Documento')} ${esc(c.nit||'—')}</h1>${esc(c.cel)} · ${crResumen(c,x)}</div>
+    <div class="acts">${vBoton('crTab','Volver a cuentas','cuentas')}${vlBot('crEstado','Estado de cuenta',c.id)}${vlBot('crCobrar','Cobrar',c.id,x.saldo,'pri')}</div></div>
+    <div class="cq-2 vl-det"><section class="cq-pn"><h2>Detalle de ventas</h2>
+    <div class="tbar clf">${seg('crVista','cr.vista',[['todos','Todos'],['con','Con saldo'],['sin','Pagados']],g.vista)}</div>
+    ${ventas}</section>
+    <section class="cq-pn"><h2>Detalle de cobros ${g.venta?' · '+esc(x.deudas.find(v=>v.id==g.venta)?.num):''}</h2>
+    <div class="tbar vl-bar">${crAccionesPago(sel)}${g.venta?vBoton('crFiltrar','Ver todos'):''}</div>${cobros}</section></div>`;
 }
-
 /* Cobro directo por cliente (más antiguo primero) o por una sola venta. */
 const crBotonVenta=(c,v)=>`<button class="btn sm pri" data-a="crVenta" data-id="${v.id}" data-cliente="${c.id}">Cobrar</button>`;
 const crPendientes=m=>{
