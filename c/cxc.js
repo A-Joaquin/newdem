@@ -257,40 +257,17 @@ const crCeldas=l=>`<td>${l.num}</td><td>${fm(l.ant)}</td><td>${fm(l.monto)}</td>
 function docCobro(m){
   const p=crRecibo(m.id),an=p.estado==='ANULADO',title='Recibo de cobro '+p.num;
   if(m.met)return {title:'Comprobante · '+p.num,html:`<article class="pdf"><img class="v-foto" src="${esc(p.pagos[m.met].foto)}" alt="Comprobante"></article>`};
-  const html=`<article class="pdf">${an?'<div class="pd-stamp">ANULADO</div>':''}
-    ${pdfHd('',`<b class="pd-t">RECIBO DE COBRO</b><span>N.º ${p.num}</span><span>${fd(p.fecha)} ${p.hora}</span><span>Cobró · ${esc(p.por)}</span>`)}
-    <p class="pd-pv"><b>Cliente</b> ${esc(p.nombre)} · ${esc(p.cel)}</p>
-    <table class="pd-tb pd-c"><thead><tr><th>N.º VENTA</th><th>SALDO ANTERIOR</th><th>A CUENTA</th><th>SALDO ACTUAL</th></tr></thead>
-    <tbody>${p.reparto.map(l=>`<tr>${crCeldas(l)}</tr>`).join('')}</tbody>
-    <tfoot><tr><td colspan="2">TOTAL COBRADO Bs</td><td>${fm(p.monto)}</td><td></td></tr></tfoot></table>
-    <p class="pd-son"><b>Son:</b> ${enLetras(p.monto)}</p><p>${esc(vPagoTexto(p))}</p>
-    ${an?`<p class="pd-an">Anulado el ${fd(p.anEn)} ${p.anHora} · ${esc(p.anPor)} · ${esc(p.motivo)}</p>`:''}
-    <div class="pd-firmas"><span>Entregué conforme</span><span>Recibí conforme</span></div></article>`;
   const txt=[title+' · Mundo Riego',p.nombre,fd(p.fecha),vPagoTexto(p),
     ...p.reparto.map(l=>l.num+' · A cuenta Bs '+fm(l.monto)+' · Saldo Bs '+fm(l.saldo)),'Total Bs '+fm(p.monto),enLetras(p.monto)].join('\n');
-  return {title,html,wa:!an,cel:p.cel,txt};
+  return {title,...docPresentar(docModelo('cobro',{...m,registro:p})),wa:!an,cel:p.cel,txt};
 }
 function docCliente(m){
   const c=vCliente(m.id),i=S.modals.indexOf(m);
   if(!c)return {title:'Estado de cuenta',html:'Cliente no disponible.'};
-  const x=crCuenta(c),L=x.deudas.filter(v=>m.fil==='TODAS'||v.saldo);
-  const fila=v=>`<tr><td>${fd(v.fecha)}</td><td>${v.num}</td><td>${esc(v.nf)}</td>
-    <td class="${crMora(v)?'pd-vx':''}">${fd(v.venc)}</td><td>${fm(v.total)}</td><td>${fm(v.total-v.credito)}</td>
-    <td>${fm(v.credito)}</td><td>${fm(crCobrado(v)+devAbono(v))}</td><td>${fm(v.saldo)}</td></tr>
-    ${(v.devols||[]).filter(d=>d.abono).map(d=>`<tr class="pd-pg"><td>${fd(d.fecha)}</td><td>${d.num}</td><td colspan="5">Devolución aplicada a la deuda</td><td>${fm(d.abono)}</td><td>${fm(d.saldo)}</td></tr>`).join('')}
-    ${m.det?v.cobros.map(crRecibo).filter(Boolean).map(p=>{
-      const l=p.reparto.find(a=>a.id===v.id);
-      return `<tr class="pd-pg"><td>${fd(p.fecha)}</td><td>${p.num}</td><td colspan="5">${esc(p.por)} · ${esc(vPagoTexto(p))}</td><td>${fm(l.monto)}</td><td>${fm(l.saldo)}</td></tr>`;
-    }).join(''):''}`;
-  const html=`<article class="pdf">
-    ${pdfHd('CUENTAS POR COBRAR',`<b class="pd-t">ESTADO DE CUENTA</b><span>Al ${fd(HOY)}</span><span>${esc(c.n)}</span><span>NIT/CI ${esc(c.nit)||'—'}</span><span>Límite Bs ${fm(vLimite(c))} · ${sN(vDias(c),'día')}</span>`)}
-    <table class="pd-tb pd-c"><thead><tr><th>FECHA</th><th>VENTA</th><th>FACTURA</th><th>VENCE</th><th>IMPORTE</th><th>ADELANTO</th><th>DEBE</th><th>HABER</th><th>SALDO</th></tr></thead>
-    <tbody>${L.map(fila).join('')||'<tr><td colspan="9">Sin movimientos.</td></tr>'}</tbody>
-    <tfoot><tr><td colspan="4">TOTALES Bs</td>${[v=>v.total,v=>v.total-v.credito,v=>v.credito,v=>crCobrado(v)+devAbono(v),v=>v.saldo].map(f=>`<td>${sumF(L,f)}</td>`).join('')}</tr></tfoot></table>
-    <p class="pd-nota">Vencido Bs ${fm(x.vencido)} · ${sN(x.dias,'día')} de mora</p></article>`;
+  const x=docCuentaFiltrada(c,m),L=x.deudas;
   const txt=['Estado de cuenta · Mundo Riego',c.n,fd(HOY),...L.map(v=>v.num+' · Vence '+fd(v.venc)+' · Saldo Bs '+fm(v.saldo)),'Total Bs '+fm(x.saldo)].join('\n');
-  return {title:'Estado de cuenta · '+c.n,html,txt,wa:true,cel:c.cel,
-    opts:seg('cqSet','modals.'+i+'.fil',[['CON','Con saldo'],['TODAS','Todas']],m.fil)+conPagos(i,m,'Con pagos')};
+  const controles=seg('cqSet','modals.'+i+'.fil',[['CON','Con saldo'],['TODAS','Todas']],m.fil)+conPagos(i,m,'Con pagos');
+  return {title:'Estado de cuenta · '+c.n,txt,wa:true,cel:c.cel,...docPresentar(docModelo('cuenta',{...m,registro:x}),controles)};
 }
 function docDeudores(){
   const L=crCuentas().filter(x=>x.saldo);

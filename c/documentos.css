@@ -1,0 +1,152 @@
+/* Barra del visor. El formato se elige una vez para todos los documentos de venta. */
+.pv-bar .pv-formato{display:flex;align-items:center;gap:7px;color:white;font-size:13px;font-weight:600;min-width:0}
+.pv-bar .pv-formato select{font:inherit;color:#192e3b;background:white;min-height:32px;padding:4px 6px;width:auto;max-width:100%;border:0;border-radius:5px;color-scheme:light}
+@media screen and (max-width:600px){
+  .pv-bar:has(.pv-formato){gap:5px;padding:6px;max-height:38vh;overflow:auto}
+  .pv-bar .pv-formato{order:-1;flex:1 0 100%}
+  .pv-bar .pv-formato select{flex:1}
+  .pv-bar:has(.pv-formato) .pv-wa input{width:125px}
+}
+
+/* Anchos de columna relativos al área útil. Las descripciones y referencias
+   largas pueden ocupar varias líneas sin desplazar los importes. */
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura){overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) :is(.dc-head,.dc-marca,.dc-firmas,.dc-resumen){display:flex;align-items:center;justify-content:space-between;gap:16px}
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .dc-marca{justify-content:flex-start;gap:9px;line-height:1.08}
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .dc-marca svg{flex:none;width:50px;height:50px}
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .dc-marca i{display:block;text-transform:uppercase}
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .dc-tabla{table-layout:fixed;width:100%;border-collapse:collapse}
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .dc-tabla th{text-transform:uppercase;vertical-align:middle}
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .dc-tabla td{vertical-align:top}
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .dc-l{text-align:left}
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .dc-r{text-align:right}
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .dc-c{text-align:center}
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .dc-resumen{align-items:flex-start}
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .dc-totales{width:40%;flex:none;margin-left:auto}
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .dc-totales>div{display:grid;grid-template-columns:1.2fr 1fr}
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .dc-totales span+span{text-align:right}
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .dc-fuerte{font-weight:bold}
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .dc-nota{white-space:pre-line;margin-top:8px}
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .dc-firmas{align-items:start;padding-top:64px;text-align:center;font-weight:bold}
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .dc-firmas span{border-top:1px solid;flex:1;max-width:44%;padding-top:6px}
+.pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .pd-stamp{z-index:1;white-space:nowrap}
+
+/* Como SIESAM. Cabecera compacta y tabla sin líneas verticales. */
+.pdf.fmt-siesam{line-height:1.16}
+.pdf.fmt-siesam .dc-head{gap:12px;margin-bottom:6px}
+.pdf.fmt-siesam .dc-marca{flex:0 0 33%;font:800 19px/1.1 Manrope,Arial,sans-serif;color:#1f3b63;letter-spacing:-.03em}
+.pdf.fmt-siesam .dc-marca i{font-size:12px;letter-spacing:.02em;color:#4a7417;text-align:right}
+.pdf.fmt-siesam .dc-empresa{flex:1}
+.pdf.fmt-siesam .dc-empresa>b{display:block;font-size:15px;margin-bottom:2px}
+.pdf.fmt-siesam .dc-datos{flex:0 0 34%;text-align:right}
+.pdf.fmt-siesam strong{display:block;font-size:15px;margin-bottom:5px}
+.pdf.fmt-siesam :is(.dc-empresa,.dc-datos,.dc-cliente) div>b::after{content:":"}
+.pdf.fmt-siesam .dc-cliente{padding:5px 0;border-top:1px solid}
+.pdf.fmt-siesam .dc-cliente div{display:inline;margin-right:14px}
+.pdf.fmt-siesam .dc-cliente div:first-child{display:block}
+.pdf.fmt-siesam .dc-cot{align-items:flex-start;font-size:12px}
+.pdf.fmt-siesam .dc-cot .dc-marca{flex-basis:29%;align-self:center;font-size:17px}
+.pdf.fmt-siesam .dc-cot .dc-marca i{font-size:11px}
+.pdf.fmt-siesam .dc-cot .dc-cliente{border:0;padding:0;flex:0 0 22%}
+.pdf.fmt-siesam .dc-cot .dc-cliente div{display:block;margin:0}
+.pdf.fmt-siesam .dc-cot .dc-datos{flex-basis:25%;text-align:left}
+.pdf.fmt-siesam .dc-cuenta strong{flex-basis:15%;text-align:center}
+.pdf.fmt-siesam .dc-cuenta .dc-datos{flex-basis:25%}
+.pdf.fmt-siesam .dc-cobro .dc-marca{flex-basis:62px}
+.pdf.fmt-siesam .dc-cobro .dc-marca div{display:none}
+.pdf.fmt-siesam .dc-cobro .dc-marca svg{width:62px;height:62px}
+.pdf.fmt-siesam .dc-cobro .dc-datos{flex-basis:42%;text-align:left}
+.pdf.fmt-siesam .dc-cobro+.dc-cliente{border:0}
+.pdf.fmt-siesam .dc-tabla th{font-size:12px;border-block:2px solid #111;padding:3px 4px}
+.pdf.fmt-siesam .dc-tabla td{border-bottom:1px solid #ccc;padding:3px 4px}
+.pdf.fmt-siesam .dc-resumen{padding-top:5px}
+.pdf.fmt-siesam .dc-son{margin:7px 0;font-size:12px}
+.pdf.fmt-siesam .dc-totales{text-align:right}
+.pdf.fmt-siesam .dc-totales span:first-child{text-transform:uppercase;font-weight:bold}
+.pdf.fmt-siesam .dc-totales>div{grid-template-columns:1.5fr 1fr;padding:1px 0}
+.pdf.fmt-siesam .dc-firmas{gap:4px;padding-top:52px}
+.pdf.fmt-siesam .dc-centro,.pdf.fmt-siesam .dc-personal{text-align:center}
+.pdf.fmt-siesam .dc-personal{margin-top:13px;text-transform:uppercase}
+.pdf.fmt-siesam .dc-personal b{display:block}
+.pdf.fmt-siesam .dc-pie{margin-top:14px;font-size:12px}
+
+/* ChatGPT. La cifra principal se reconoce sin depender del color.
+   El importe de la línea queda a la derecha del producto en todos los casos. */
+.pdf.fmt-chatgpt{--tinta:#142d39;--agua:#00685e;--linea:#b8c8ca;color:var(--tinta);font:14px/1.38 Arial,sans-serif;font-variant-numeric:tabular-nums}
+.pdf.fmt-chatgpt .dc-head{padding-bottom:16px;border-bottom:3px solid var(--agua)}
+.pdf.fmt-chatgpt .dc-head>div:last-child{text-align:right;font-size:12px;max-width:52%}
+.pdf.fmt-chatgpt .dc-marca b{font-size:21px;letter-spacing:-.5px}
+.pdf.fmt-chatgpt .dc-marca i{color:var(--agua);font:700 11px/1.6 Arial,sans-serif;letter-spacing:.18em}
+.pdf.fmt-chatgpt :is(.dc-portada,.dc-cliente,footer){display:flex;align-items:center;justify-content:space-between;gap:20px}
+.pdf.fmt-chatgpt .dc-portada{padding:21px 0 19px}
+.pdf.fmt-chatgpt .dc-portada strong{display:block;font-size:26px;line-height:1.2;letter-spacing:-.6px}
+.pdf.fmt-chatgpt .dc-portada b{font-size:17px;margin-right:12px}
+.pdf.fmt-chatgpt .dc-portada span{border-left:1px solid var(--linea);padding-left:12px}
+.pdf.fmt-chatgpt .dc-cifra{text-align:right;font-size:12px;letter-spacing:.09em;text-transform:uppercase;font-weight:700;max-width:45%}
+.pdf.fmt-chatgpt .dc-cifra strong{font-size:28px;color:var(--agua);letter-spacing:-.03em}
+.pdf.fmt-chatgpt .dc-cliente{border-block:1px solid var(--linea);padding:13px 0}
+.pdf.fmt-chatgpt .dc-cliente>div+div{max-width:54%;text-align:right;font-size:13px}
+.pdf.fmt-chatgpt .dc-cliente strong{display:block;font-size:17px}
+.pdf.fmt-chatgpt .dc-datos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 24px;margin:15px 0 20px}
+.pdf.fmt-chatgpt :is(.dc-cliente,.dc-datos) b{display:block;color:#375661;text-transform:uppercase;font-size:11px;letter-spacing:.075em}
+.pdf.fmt-chatgpt .dc-datos span{font-weight:600}
+.pdf.fmt-chatgpt .dc-tabla th{border-block:2px solid var(--tinta);padding:8px 4px;font-size:11.5px;letter-spacing:.02em}
+.pdf.fmt-chatgpt .dc-tabla td{padding:10px 4px;border-bottom:1px solid var(--linea)}
+.pdf.fmt-chatgpt .dc-tabla td:last-child{font-weight:700}
+.pdf.fmt-chatgpt .dc-resumen{gap:32px;margin:13px 0 17px}
+.pdf.fmt-chatgpt .dc-totales>div{padding:4px 0}
+.pdf.fmt-chatgpt .dc-totales .dc-fuerte{font-size:17px;border-top:2px solid;margin-top:4px;color:var(--agua)}
+.pdf.fmt-chatgpt .dc-pagos p{padding:4px 0}
+.pdf.fmt-chatgpt .dc-son{font-weight:bold;font-size:12px;margin-top:9px}
+.pdf.fmt-chatgpt .dc-nota{border-left:3px solid var(--agua);padding:3px 12px;font-size:13px}
+.pdf.fmt-chatgpt .dc-firmas{font-size:13px}
+.pdf.fmt-chatgpt footer{margin-top:28px;border-top:1px solid var(--linea);padding-top:9px;font-size:12px}
+.pdf.fmt-chatgpt footer span{margin-left:auto;font-weight:700}
+
+/* Estilo factura. Folio, datos de emisión, cliente y totales en recuadros. */
+.pdf.fmt-factura{--azul:#006ba6;color:#111;font:13px/1.32 Arial,sans-serif;font-variant-numeric:tabular-nums}
+.pdf.fmt-factura .dc-head{align-items:start;text-align:center;margin-bottom:30px}
+.pdf.fmt-factura .dc-head>div:first-child{flex:1}
+.pdf.fmt-factura .dc-marca{justify-content:center;margin:5px 0 12px;gap:14px}
+.pdf.fmt-factura .dc-marca svg{width:68px;height:68px}
+.pdf.fmt-factura .dc-marca b{font-size:24px;letter-spacing:-.03em}
+.pdf.fmt-factura .dc-marca i{font-style:normal;font-size:12px;letter-spacing:.14em;margin-top:4px}
+.pdf.fmt-factura :is(.dc-folio,.dc-fila,.dc-cliente){border:1px solid;border-radius:13px}
+.pdf.fmt-factura .dc-folio{flex:0 0 41%;font-size:16px}
+.pdf.fmt-factura .dc-folio>*{display:block;padding:16px 6px}
+.pdf.fmt-factura .dc-folio strong,.pdf.fmt-factura .dc-tabla th{background:var(--azul);color:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.pdf.fmt-factura .dc-fila{display:flex;text-align:center;margin-bottom:15px}
+.pdf.fmt-factura .dc-fila>div{flex:1;padding:10px 5px}
+.pdf.fmt-factura .dc-fila>div:first-child{flex:1.28}
+.pdf.fmt-factura .dc-fila>div+div{border-left:1px solid}
+.pdf.fmt-factura .dc-fila b{display:block}
+.pdf.fmt-factura .dc-cliente{margin-bottom:12px}
+.pdf.fmt-factura .dc-cliente>div{padding:5px 8px}
+.pdf.fmt-factura .dc-cliente>div+div{border-top:1px solid}
+.pdf.fmt-factura :is(.dc-cliente,.dc-datos) b::after{content:":"}
+.pdf.fmt-factura .dc-datos{display:flex;flex-wrap:wrap;gap:4px 20px;margin:0 6px 12px}
+.pdf.fmt-factura .dc-tabla{border:1px solid #111}
+.pdf.fmt-factura .dc-tabla th{font-size:12px;padding:6px 4px}
+.pdf.fmt-factura .dc-tabla td{padding:5px 4px}
+.pdf.fmt-factura .dc-son{border:1px solid;border-top:0;font-weight:bold;padding:6px}
+.pdf.fmt-factura .dc-totales{border:1px solid;border-top:0}
+.pdf.fmt-factura .dc-totales>div+div{border-top:1px solid #777}
+.pdf.fmt-factura .dc-totales span{padding:3px 6px}
+.pdf.fmt-factura .dc-totales span+span{border-left:1px solid #777;font-weight:bold}
+.pdf.fmt-factura footer{margin-top:28px;font-size:12px}
+.pdf.fmt-factura footer>*{border:1px solid;padding:8px;margin-top:10px}
+.pdf.fmt-factura .dc-pagos p+p{border-top:1px solid #777;margin-top:5px;padding-top:5px}
+
+@media print{
+  @page ventas-carta{size:letter portrait;margin:12mm}
+  body.cq-pr:has(#mods>.ov:last-child .pv-formato){overflow:visible!important}
+  body.cq-pr #mods:has(>.ov:last-child .pv-formato){page:ventas-carta}
+  body.cq-pr .cq-pvdlg:has(.pv-formato),
+  body.cq-pr .cq-pvdlg:has(.pv-formato) .dbd{display:block!important;overflow:visible!important}
+  body.cq-pr .cq-pvdlg:has(.pv-formato) .pv-page{background:white!important}
+  .pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) thead{display:table-header-group}
+  .pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) :is(tr,.dc-head,.dc-portada,.dc-cliente,.dc-fila,.dc-datos,.dc-cierre,.dc-resumen,.dc-firmas,.dc-nota,footer){break-inside:avoid}
+  .pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) :is(.dc-cierre,.dc-resumen,.dc-pie,footer){break-before:avoid}
+  .pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) :is(.dc-head,.dc-cliente,.dc-datos,thead){break-after:avoid}
+  .pdf.fmt-chatgpt{--tinta:#111;--agua:#111;--linea:#999}
+}

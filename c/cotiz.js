@@ -146,18 +146,12 @@ V.cotiz=()=>{
     ${crTabla(['Cotización y cliente','Estado y validez','Referencia y condiciones','Cotizó / vendedor','Total Bs','Acciones'],L.map(cotFila))}`;
 };
 function docCot(m){
-  const c=cotDe(m.id),cl=vCliente(c.cliente),title='COTIZACIÓN '+c.num;
+  const c=cotDe(m.id),title='COTIZACIÓN '+c.num;
   const condiciones=[sN(c.validez,'día')+' de validez · Vence '+fd(c.venc),'Pago · '+c.forma,c.ref&&'Referencia · '+c.ref,
     c.garantia&&'Garantía · '+c.garantia,'Cotizó · '+vNombre(c.usuario),'Vendedor · '+vNombre(c.vendedor)].filter(Boolean);
-  const html=`<article class="pdf">${pdfHd(esc(almN(c.alm)),`<b class="pd-t">COTIZACIÓN</b><span>${c.num}</span><span>${fd(c.fecha)}</span><span>${cotEstado(c)}</span>`)}
-    <p class="pd-pv"><b>Cliente</b> ${esc(c.nombre)} · Cel. ${esc(c.cel)} ${c.nit?' · NIT/CI '+esc(c.nit):''}${c.factura&&c.razon?' · Razón social '+esc(c.razon):''}
-      ${cl?.dir?'<br>Dirección · '+esc(cl.dir):''}${cl?.tel?' · Tel. '+esc(cl.tel):''}</p>
-    <p>${condiciones.map(esc).join('<br>')}</p>${vTablaDoc(c)}
-    <p class="pd-son">Son ${esc(letrasBs(c.total))}</p><p>${esc(c.obs)}</p>
-    <p class="pd-nota">Gracias por su preferencia. Esta cotización no reserva stock; los precios rigen hasta el ${fd(c.venc)}${c.factura?' e incluyen el recargo con factura':''}.</p></article>`;
   const txt=[title+' · Mundo Riego',fd(c.fecha),c.nombre,...condiciones,...c.lines.map(l=>fq(l.q)+' '+l.unidad+' · '+l.n+' · Bs '+fm(l.sub)),
     'Descuento general Bs '+fm(c.dg)+' · Recargo Bs '+fm(c.recargo),'Total Bs '+fm(c.total),c.obs].join('\n');
-  return {title,html,txt,cel:c.cel,wa:c.estado!=='Anulada'};
+  return {title,...docPresentar(docModelo('cot',{...m,registro:c})),txt,cel:c.cel,wa:c.estado!=='Anulada'};
 }
 A.vEntregar=t=>{
   const v=vRegistro(t.dataset.id);
@@ -310,8 +304,5 @@ A.devVer=t=>S.modals.push({type:'pdf',k:'dev',id:t.dataset.id});
 function docDev(m){
   const v=S.ventas.find(v=>v.devols?.some(d=>d.id==m.id)),d=v.devols.find(d=>d.id==m.id);
   const title='NOTA DE DEVOLUCIÓN '+d.num;
-  const html=`<article class="pdf">${pdfHd(esc(almN(v.alm)),`<b class="pd-t">NOTA DE DEVOLUCIÓN</b><span>${d.num} · Venta ${v.num}</span><span>${fd(d.fecha)} ${d.hora}</span><span>Registró · ${esc(vNombre(d.por))}</span>`)}
-    <p class="pd-pv"><b>Cliente</b> ${esc(v.nombre)} · Motivo · ${esc(d.motivo)}</p>${devDetalle(d)}
-    <p class="pd-son">Son ${esc(letrasBs(d.total))}</p><div class="pd-firmas"><span>Entregué conforme</span><span>Recibí conforme</span></div></article>`;
-  return {title,html,cel:v.cel,wa:true,txt:[title+' · Mundo Riego',fd(d.fecha),v.nombre,v.num,d.motivo,devTexto(d)].join('\n')};
+  return {title,...docPresentar(docModelo('dev',{...m,registro:v})),cel:v.cel,wa:true,txt:[title+' · Mundo Riego',fd(d.fecha),v.nombre,v.num,d.motivo,devTexto(d)].join('\n')};
 }
