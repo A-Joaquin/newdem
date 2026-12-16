@@ -1,0 +1,6 @@
+/* Maqueta C · c/iconos.css — íconos de los botones principales de las listas (c/iconos.js) */
+.btn.con-bi{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn .bi{width:17px;height:17px;flex:none}
+.btn:not(.pri):not(.danger) .bi-ok{color:var(--up)}
+.btn:not(.pri):not(.danger) .bi-mal{color:var(--down)}
+.btn:disabled .bi{color:inherit}

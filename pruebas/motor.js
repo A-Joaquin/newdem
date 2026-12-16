@@ -3,7 +3,7 @@
    Solo lee el estado (S) para comprobar que el resultado es correcto. casos.js define FASES; al terminar deja el
    resultado en <pre id="OUT"> (base64 de JSON) para que pruebas/correr.js lo guarde. */
 const LOG=[],ERR=[];let CASO='(arranque)',NOK=0,NFALLA=0;
-const T=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[«»"]/g,'').replace(/\s+/g,' ').trim();
+const T=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[«»"]/g,'').replace(/\s+/g,' ').trim().replace(/^[+✎⧉]\s*/,'');
 const vis=e=>!!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
 const nap=(ms=25)=>new Promise(r=>setTimeout(r,ms));
 const log=(t,x='')=>LOG.push({caso:CASO,t,x:String(x).slice(0,t==='pantalla'?2000:400)});
