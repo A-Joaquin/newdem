@@ -97,3 +97,6 @@
 .cx-tl ul{margin:4px 0 0;padding-left:18px;color:var(--mute)}
 .paper tr.cx-anu td{color:var(--mute);text-decoration:line-through}
 .paper tr.cx-anu td:first-child{text-decoration:none}
+/* fechas en una lista; «Un día» e «Intervalo» ponen sus fechas al lado */
+.clf select.cl-per{width:auto;min-width:150px}
+.cld span{font-weight:600}

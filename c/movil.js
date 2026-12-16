@@ -11,7 +11,7 @@ function fxPrep(){
   if(!plegables.length){v.classList.remove('fx-c');return}
   const abierto=!!FX[S.view];v.classList.toggle('fx-c',!abierto);
   const n=Z.flatMap(z=>[...z.querySelectorAll('select')]).filter(s=>s.selectedIndex>0).length;
-  const per=v.querySelector('#view>.bar.clf .seg button.on')?.textContent.trim();
+  const ps=v.querySelector('#view>.bar.clf select.cl-per'),per=ps?(ps.selectedIndex>0?ps.selectedOptions[0].text.replace('…',''):''):v.querySelector('#view>.bar.clf .seg button.on')?.textContent.trim();
   const b=document.createElement('button');b.type='button';b.className='btn fxb'+(n?' on':'');b.dataset.a='fxTog';b.setAttribute('aria-expanded',String(abierto));
   b.textContent=abierto?'Ocultar filtros ▴':`Filtros${n?' ('+n+')':''}${per?' · '+per:''} ▾`;
   const q=Z.map(z=>z.querySelector('input[type=search]')).find(Boolean);

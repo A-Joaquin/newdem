@@ -255,7 +255,7 @@ const FASES={
     ver(cuentaDe(prov('FERRETERÍA').id).deuda===172,'queda 547 − 375 = 172',cuentaDe(prov('FERRETERÍA').id).deuda);await clic('Cerrar');
   });
   await caso('C16','Corregir una compra (llegaron menos aspersores)',async()=>{
-    await menu('Compras','Compras');await clic('Todo');await marcarFila('1180');const a0=stk('Aspersor de impacto 1/2"').stock;await clic('Corregir');
+    await menu('Compras','Compras');await marcarFila('1180');const a0=stk('Aspersor de impacto 1/2"').stock;await clic('Corregir');
     await escribir('Motivo de la corrección','Llegaron 10 aspersores, no 12: el proveedor descontó 2 en la nota.');await escribir(porB('lines.1.q'),'10');
     await clic('Revisar y guardar corrección');await clic('Guardar corrección');
     ver(stk('Aspersor de impacto 1/2"').stock===a0-2,'el stock de aspersores baja en 2',stk('Aspersor de impacto 1/2"').stock);
@@ -351,7 +351,7 @@ const FASES={
     await escribir('N° del documento','4799');await clic('Guardar');ver(!S.compras.some(c=>c.estado==='VIGENTE'&&c.faltaDoc&&!c.nc),'ya no falta ningún número');await salir();
   });
   await caso('C26','Agregar la foto a una compra que no tenía',async()=>{
-    await menu('Compras','Compras');await clic('Todo');await marcarFila('4610');await clic('Ver');await subirFoto('Tomar foto del documento');
+    await menu('Compras','Compras');await marcarFila('4610');await clic('Ver');await subirFoto('Tomar foto del documento');
     const c=S.compras.find(c=>c.nc==='4610');ver(!!(c.foto||c.img||c.fotos?.length),'la compra ya tiene foto');
   });
   await caso('C27','Pago registrado por error y anulado',async()=>{
@@ -378,6 +378,32 @@ const FASES={
     await clic('Anuladas');await clic(o.num);
     ver(/Anulada el .*El proveedor ya no trae ese codo/.test(document.body.innerText),'la orden anulada muestra el motivo');
   });
+  await caso('C31','Fechas de compras en una lista, movimientos ordenados y lotes por producto o proveedor',async()=>{
+    await menu('Compras','Compras');const per=()=>campo('Fechas');
+    ver(per()?.value==='TODO'&&!document.querySelector('#view .ph .sub'),'arranca con todas las fechas y sin el subtítulo',per()?.value);
+    ver(!document.querySelector('#view .clf .seg'),'ya no hay botones de fecha sueltos');
+    await elegir('Fechas','Un día');ver(!!campo('Día')&&!!document.querySelector('#view table.lcp'),'«Un día» pone el calendario al lado y la tabla sigue');
+    await escribir('Día','2026-12-01');ver(S.cl.per==='DIA'&&S.cl.dia==='2026-12-01','filtra por ese día',JSON.stringify(S.cl));
+    await elegir('Fechas','Intervalo');ver(!!campo('Desde')&&!!campo('Hasta')&&!campo('Día'),'«Intervalo» pone desde y hasta');
+    await escribir('Desde','2026-11-01');await escribir('Hasta','2026-11-30');
+    const L=[...document.querySelectorAll('#view tbody.cg .cfe b')].map(b=>b.textContent);
+    ver(S.compras.some(c=>c.estado==='VIGENTE'&&c.fecha.startsWith('2026-11'))?L.length>0&&L.every(t=>/\/11\//.test(t)):true,'solo se ven compras de noviembre',L.join(' '));
+    await elegir('Fechas','Todas las fechas');ver(!campo('Desde')&&S.cl.per==='TODO','vuelve a todas');
+    await menu('Inventario','Movimientos');ver(campo('Ordenar')?.value==='FD','movimientos: los más recientes primero por defecto');
+    const col=k=>[...document.querySelectorAll('#view tbody tr')].map(tr=>tr.children[k]?.textContent||'');
+    await elegir('Ordenar','Cantidad: mayor a menor');const Q=col(3).map(t=>Math.abs(num(t.replace(/^\+/,''))));
+    ver(Q.length>2&&Q.every((x,i)=>!i||Q[i-1]>=x),'ordena por cantidad de mayor a menor',Q.slice(0,6).join(' '));
+    await elegir('Ordenar','Costo: menor a mayor');const C=col(4).map(t=>num(t));
+    ver(C.every((x,i)=>!i||C[i-1]<=x),'ordena por costo de menor a mayor',C.slice(0,6).join(' '));
+    await elegir('Ordenar','Fecha: más antiguos primero');const F=S.movs.filter(m=>m.alm===S.alm);
+    ver(col(0)[0]===fd(F.map(m=>m.fecha).sort()[0]),'fecha: los más antiguos primero',col(0)[0]);
+    await menu('Inventario','Lotes');await elegir('Ver lotes','Por producto');
+    ver(document.querySelectorAll('#view tr.grp').length>0&&/sale primero/.test(document.querySelector('#view').innerText),'por producto: un grupo por producto y el lote que sale primero');
+    await elegir('Ver lotes','Por proveedor');const pv=document.querySelector('#view .ltp-prov'),gr=pv?.querySelector('.ltp-grid');
+    ver(!!pv&&/PLASTIRIEGO|RIEGO ANDINO/.test(document.querySelector('#view .ltp').innerText),'por proveedor: cada proveedor con sus productos',pv?.innerText.slice(0,80));
+    ver(gr&&getComputedStyle(gr).gridTemplateColumns.split(' ').length===2,'dos productos por fila',gr&&getComputedStyle(gr).gridTemplateColumns);
+    await elegir('Ver lotes','Todos los lotes');
+  });
 },
 /* ===================== NUBE · dos equipos con Google Sheets (falso: pruebas/nube-prueba.js) ===================== */
 nubeA:async()=>{
@@ -391,7 +417,7 @@ nubeA:async()=>{
   });
   await caso('N2','Los datos de ejemplo dicen «demo» en las listas',async()=>{
     await menu('Inventario','Productos');ver(document.querySelectorAll('#view .dmc').length>0,'productos con la etiqueta demo',document.querySelectorAll('#view .dmc').length);
-    await menu('Compras','Compras');await clic('Todo');ver(document.querySelectorAll('#view .dmc').length>0,'compras con la etiqueta demo',document.querySelectorAll('#view .dmc').length);
+    await menu('Compras','Compras');ver(document.querySelectorAll('#view .dmc').length>0,'compras con la etiqueta demo',document.querySelectorAll('#view .dmc').length);
     await menu('Compras','Proveedores');ver(document.querySelectorAll('#view .dmc').length>0,'proveedores con la etiqueta demo',document.querySelectorAll('#view .dmc').length);
   });
   await caso('N3','Equipo A registra una compra real',async()=>{
@@ -399,7 +425,7 @@ nubeA:async()=>{
     const c=S.compras.find(c=>c.nc==='7001');ver(!!c&&!c.demo,'la compra nueva no lleva la marca demo (es REAL)');
     ver(c&&c.id%1000===1,'su id termina en el número del equipo',c?.id);
     await esperarSubida();ver(nbDiff().length===0&&NUBE.estado==='ok','quedó guardada en Sheets',NUBE.err);
-    await menu('Compras','Compras');await clic('Todo');const tr=document.querySelector('#view tr[data-id="'+c.id+'"],#view tr[data-cid="'+c.id+'"]');
+    await menu('Compras','Compras');const tr=document.querySelector('#view tr[data-id="'+c.id+'"],#view tr[data-cid="'+c.id+'"]');
     ver(tr&&!tr.querySelector('.dmc'),'en la lista no dice demo');
   });
   await caso('N4','Equipo A reporta una mejora',async()=>{
