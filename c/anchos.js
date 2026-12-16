@@ -41,16 +41,18 @@ function anchManijas(t,k){
     th.appendChild(h);
   });
 }
+/* El botón va al final de la última fila de filtros sobre la tabla, sin agregar filas nuevas. */
+const anchFila=sc=>{let e=sc.previousElementSibling;for(let i=0;i<4&&e;i++,e=e.previousElementSibling)if(e.matches('.bar,.tbar'))return e;return null};
 function anchMarcar(){
   const g=anchLeer();
   anchTablas().forEach((t,n)=>{
-    const k=anchClave(t),w=g[k];
+    const k=anchClave(t),w=g[k],fila=anchFila(t.parentElement);
     if(w?.length===anchCab(t).length)anchAplicar(t,w);
-    const bar=document.createElement('div');bar.className='anch-bar';
-    bar.innerHTML=ANCH.edit?`<span class="hint">Arrastra el borde derecho de cada título. También con las flechas ← →.</span>
+    const caja=document.createElement(fila?'span':'div');caja.className=fila?'anch-en':'anch-en anch-bar';
+    caja.innerHTML=ANCH.edit?`<span class="hint" title="Arrastra el borde derecho de cada título. También con las flechas ← →.">Arrastra los bordes</span>
       <button class="btn sm" data-a="anchRest" data-id="${n}">Restablecer</button><button class="btn sm pri" data-a="anchListo">Listo</button>`
       :`<button class="anch-btn" data-a="anchEditar" title="Ajustar el ancho de las columnas">⇔ Ancho de columnas${w?' · ajustado':''}</button>`;
-    t.parentElement.before(bar);
+    if(fila)fila.appendChild(caja);else t.parentElement.before(caja);
     if(ANCH.edit)anchManijas(t,k);
   });
 }
