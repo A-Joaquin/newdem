@@ -872,5 +872,8 @@ FASES[6]=async()=>{
     ver(Math.round(th().getBoundingClientRect().width-w0)===80&&!th().querySelector('.anch-h')&&/ajustado/.test(capa().innerText),'el ancho se conserva al volver y sin manijas');
     await clic('Ancho de columnas');await clic('Restablecer');await clic('Listo');
     ver(!tabla().classList.contains('anch-fijo')&&!Object.keys(anchLeer()).some(k=>k.startsWith('compras|')),'restablecer vuelve a los anchos automáticos');
+    await menu('Ventas','Ventas');await clic('Todo');const caja=()=>capa().querySelector('.vl-scroll');caja().scrollTop=150;caja().scrollLeft=120;const y=caja().scrollTop,x=caja().scrollLeft;
+    await clic('Ancho de columnas');const y1=caja().scrollTop,x1=caja().scrollLeft;await clic('Listo');
+    ver(y>0&&y1===y&&x1===x&&caja().scrollTop===y&&caja().scrollLeft===x,'al editar y terminar se queda en la misma fila',[y,x,y1,x1,caja().scrollTop,caja().scrollLeft].join(' '));
   });
 };

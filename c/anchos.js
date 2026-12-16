@@ -56,7 +56,15 @@ function anchMarcar(){
     if(ANCH.edit)anchManijas(t,k);
   });
 }
-A.anchEditar=()=>{ANCH.edit=true};
-A.anchListo=()=>{ANCH.edit=false};
-A.anchRest=t=>{const tb=anchTablas()[+t.dataset.id];if(!tb)return;const g=anchLeer();delete g[anchClave(tb)];anchGuardar(g);toast('Anchos automáticos otra vez.')};
-{const r0=render;render=function(){r0.apply(this,arguments);if(ANCH.edit&&S.modals.length)ANCH.edit=false;anchMarcar()}}
+/* Redibujar crea la tabla de nuevo: guardamos dónde estaba la persona (arriba/abajo y a los lados)
+   para dejarla en la misma fila al entrar, terminar o restablecer. */
+function anchPos(){ANCH.pos={y:scrollY,L:anchTablas().map(t=>[t.parentElement.scrollLeft,t.parentElement.scrollTop])}}
+function anchVolver(){
+  const p=ANCH.pos;ANCH.pos=null;if(!p)return;
+  anchTablas().forEach((t,i)=>{const s=p.L[i];if(s){t.parentElement.scrollLeft=s[0];t.parentElement.scrollTop=s[1]}});
+  if(scrollY!==p.y)scrollTo(0,p.y);
+}
+A.anchEditar=()=>{anchPos();ANCH.edit=true};
+A.anchListo=()=>{anchPos();ANCH.edit=false};
+A.anchRest=t=>{const tb=anchTablas()[+t.dataset.id];if(!tb)return;anchPos();const g=anchLeer();delete g[anchClave(tb)];anchGuardar(g);toast('Anchos automáticos otra vez.')};
+{const r0=render;render=function(){r0.apply(this,arguments);if(ANCH.edit&&S.modals.length)ANCH.edit=false;anchMarcar();anchVolver()}}
