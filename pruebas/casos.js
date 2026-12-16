@@ -630,6 +630,110 @@ FASES[5]=async()=>{
     const c=S.clientes.find(x=>x.n==='Riego Valle');
     ver(!cliente()&&c.cel==='71234567'&&S.ventas.every(v=>v.cliente!=antes)&&venta(primera).cliente==c.id&&S.cobros.every(p=>p.cliente==c.id),'conserva celular y traslada ventas y cobros, incluso anulados');
   });
+
+  let original,pendiente,contado,financiada;
+  const listaCot=()=>menu('Ventas','Cotizaciones');
+  const guardarCot=async()=>{await clic('Guardar cotización');await clic('Cerrar')};
+  await caso('V19','Cotizar en mostrador sin mover stock y ver PDF',async()=>{
+    const st=stk(tubo).stock,m=S.movs.length;
+    await usuario('Vendedor');await menu('Ventas','Punto de venta');await clic('Cotizar');
+    await escribir('Nombre de mostrador','Marta Ríos');await clic(tubo);await escribir('Cant.','4');await escribir('P.U.','80');
+    await escribir('Descuento general','20');await clic('Guardar cotización');
+    ver(!S.cots.length,'pide celular también en mostrador');
+    await escribir('Celular','72345678');await escribir('Referencia','Jardín norte');await escribir('Garantía','6 meses');
+    await clic('Guardar cotización');original=S.cots.at(-1);
+    ver(original.total===300&&original.validez===15&&stk(tubo).stock===st&&S.movs.length===m,'sin reserva ni salida');
+    ver(S.modals.at(-1)?.type==='pdf'&&capa().querySelector('.pv-page .pdf')&&capa().querySelector('[data-a="docPrint"]')&&capa().querySelector('[data-a="docWa"]')&&/COTIZACIÓN/.test(capa().innerText),'visor con impresión y WhatsApp manual');
+    await clic('Cerrar');
+  });
+  await caso('V20','Editar, duplicar y avisar tres días antes',async()=>{
+    await listaCot();await clic('Editar',{en:fila(original.num)});await escribir('Validez','3');await guardarCot();
+    ver(S.cots.length===1&&original.venc==='2026-12-19','conserva el número y actualiza la fecha');
+    await menu('Inicio');ver(capa().innerText.includes(original.num),'aviso al vendedor');
+    await listaCot();await clic('Duplicar',{en:fila(original.num)});await escribir('Referencia','Pendiente de enero');await guardarCot();
+    pendiente=S.cots.at(-1);
+    ver(pendiente.num!==original.num&&pendiente.total===300&&pendiente.garantia==='6 meses'&&original.ref==='Jardín norte','copia independiente');
+  });
+  await caso('V21','Cerrar como perdida con motivo',async()=>{
+    await clic('Duplicar',{en:fila(original.num)});await guardarCot();
+    const c=S.cots.at(-1);
+    await clic('Marcar perdida',{en:fila(c.num)});await clic('Confirmar pérdida');
+    ver(c.estado==='Vigente'&&/Indica el motivo/.test(capa().innerText),'exige motivo');
+    await elegir('Motivo de pérdida','Precio');await escribir('Detalle','Fuera de presupuesto');await clic('Confirmar pérdida');
+    ver(c.estado==='Perdida'&&fila(c.num).innerText.includes('Fuera de presupuesto')&&!buscar('button','Vender',fila(c.num)),'queda cerrada con detalle');
+  });
+  await caso('V22','Precio actualizado y conversión al contado',async()=>{
+    await usuario('Dueño');await menu('Inventario','Productos');await elegir('Estado','Activos');await marcarFila(tubo);
+    await clic('✎ Ver / editar');await escribir('Precio final (Bs)','40');await clic('Guardar cambios');await clic('Cerrar');
+    await usuario('Vendedor');await listaCot();await clic('Vender',{en:fila(original.num)});
+    ver(num(campo('P.U.').value)===80&&/Cambió el precio/.test(capa().innerText),'avisa y conserva lo cotizado');
+    await clic('Usar precio actual');ver(num(campo('P.U.').value)===40,'permite tomar el precio de lista');await clic('Volver al cotizado');
+    await marcar('Entrega pendiente');await escribir('Fecha de entrega','2026-12-20');await clic('Realizar venta');
+    ver(original.estado==='Vigente','abrir el pago no convierte');await clic('Confirmar venta');await clic('Cerrar');
+    contado=S.ventas.at(-1);await listaCot();
+    ver(original.venta===contado.id&&contado.total===300&&contado.nombre==='Marta Ríos'&&fila(original.num).innerText.includes('Convertida')&&!buscar('button','Editar',fila(original.num)),'venta enlazada sin doble conversión');
+    await clic('Ver venta',{en:fila(original.num)});ver(capa().innerText.includes(contado.num),'nota enlazada');await clic('Cerrar');
+  });
+  await caso('V23','Por entregar y entrega realizada',async()=>{
+    await menu('Ventas','Ventas');await marcar('Por entregar');
+    ver(fila(contado.num).innerText.includes('20/12/2026'),'fecha de entrega');
+    await clic('Marcar entregada',{en:fila(contado.num)});ver(!fila(contado.num)&&!!contado.entregada,'sale de pendientes');
+    await marcar('Por entregar',false);
+  });
+  await caso('V24','Devolución al contado con autorización y reembolso',async()=>{
+    const st=stk(tubo).stock,m=S.movs.length;
+    await clic('Solicitar devolución',{en:fila(contado.num)});await escribir('Cantidad a devolver','2');
+    await clic('Pedir autorización');ver(/Escribe el motivo/.test(capa().innerText),'exige motivo');
+    await escribir('Motivo de devolución','Sobraron dos tubos');await elegir('Reembolso','QR');await clic('Pedir autorización');
+    ver(!contado.devols&&stk(tubo).stock===st,'el vendedor solo solicita');
+    await usuario('Dueño');await menu('Inicio');await clic('Revisar devolución');await clic('Autorizar y registrar');
+    const d=contado.devols[0];
+    ver(d.met==='QR'&&d.dinero===150&&stk(tubo).stock===st+2&&S.movs.length===m+1&&S.movs.at(-1).doc===d.num,'un movimiento y reembolso con descuento prorrateado');
+    ver(S.modals.at(-1)?.type==='pdf'&&/NOTA DE DEVOLUCIÓN/.test(capa().innerText)&&capa().querySelector('.pv-page .pdf'),'nota en el visor');await clic('Cerrar');
+  });
+  await caso('V25','Impedir exceso y anulación tras devolver',async()=>{
+    await menu('Ventas','Ventas');const st=stk(tubo).stock;
+    ver(!buscar('button','Anular',fila(contado.num))&&fila(contado.num).innerText.includes(contado.devols[0].num),'devolución visible y anulación bloqueada');
+    await clic('Devolver',{en:fila(contado.num)});await escribir('Cantidad a devolver','3');await escribir('Motivo de devolución','Exceso');await clic('Confirmar devolución');
+    ver(/Máximo 2/.test(capa().innerText)&&contado.devols.length===1&&stk(tubo).stock===st,'solo quedan dos');await clic('Volver');
+  });
+  await caso('V26','Conversión a crédito con control del límite',async()=>{
+    await usuario('Vendedor');await listaCot();await clic('Duplicar',{en:fila(original.num)});await elegir('Cliente','Riego Valle');
+    await escribir('Referencia','Proyecto sur');await escribir('P.U.','100');await escribir('Descuento general','0');await guardarCot();
+    const c=S.cots.at(-1),st=stk(tubo).stock;
+    await clic('Vender',{en:fila(c.num)});await clic('Realizar venta');await marcar('Pago posterior');await clic('Confirmar venta');
+    ver(/Supera el límite/.test(capa().innerText)&&!c.venta&&stk(tubo).stock===st,'150 + 400 supera 500 y no convierte');
+    await clic('Volver');await escribir('Cant.','3');await clic('Realizar venta');await marcar('Pago posterior');await clic('Confirmar venta');await clic('Cerrar');
+    financiada=S.ventas.at(-1);
+    ver(c.venta===financiada.id&&c.total===400&&financiada.saldo===300&&stk(tubo).stock===st-3,'venta editable sin alterar lo cotizado');
+  });
+  await caso('V27','Devolución a crédito y devolución mixta',async()=>{
+    await usuario('Dueño');await menu('Ventas','Ventas');
+    const devolver=async q=>{
+      await clic('Devolver',{en:fila(financiada.num)});await escribir('Cantidad a devolver',q);
+      await escribir('Motivo de devolución','Cambio de proyecto');await clic('Confirmar devolución');await clic('Cerrar');
+    };
+    await devolver('1');ver(financiada.saldo===200&&financiada.devols[0].abono===100,'baja la deuda y no genera un cobro');
+    await clic('Cobrar',{en:fila(financiada.num)});await escribir('Efectivo','150');await clic('Confirmar cobro');await clic('Cerrar');
+    await devolver('2');const d=financiada.devols[1];
+    ver(!financiada.saldo&&d.abono===50&&d.dinero===150&&d.met==='EFECTIVO','cancela el saldo de 50 y reintegra 150');
+  });
+  await caso('V27b','Permiso del día y un movimiento por lote',async()=>{
+    await menu('Ventas','Punto de venta');await clic('Reglas de venta');
+    await marcar('El Vendedor puede devolver');await clic('Guardar');await usuario('Vendedor');
+    const peg='Pegamento PVC 1/4 gal',st=stk(peg).stock;
+    await clic(peg);await escribir('Cant.','4');await clic('Realizar venta');await clic('Confirmar venta');await clic('Cerrar');
+    const n=S.ventas.at(-1).num;
+    await clic('Lista de ventas');await clic('Editar',{en:fila(n)});await escribir('Cant.','9');
+    await escribir('Motivo de edición','Cinco adicionales');await clic('Guardar cambios');await clic('Confirmar edición');await clic('Cerrar');
+    const m=S.movs.length;
+    await clic('Devolver',{en:fila(n)});await escribir('Cantidad a devolver','8');await escribir('Motivo de devolución','Sobrante');
+    await clic('Confirmar devolución');await clic('Cerrar');
+    const lotes=S.lotes.filter(l=>l.pid===prod(peg).id&&l.alm===1);
+    ver(stk(peg).stock===st-1&&S.movs.length===m+2&&lotes.find(l=>l.num==='P-2610').disp===5&&lotes.find(l=>l.num==='P-2611').disp===10,'tres salidas y dos entradas en los lotes originales');
+    await usuario('Dueño');await menu('Ventas','Punto de venta');await clic('Reglas de venta');
+    await marcar('El Vendedor puede devolver',false);await clic('Guardar');
+  });
 };
 /* Sexta jornada · 8 de enero, con los créditos del 16 de diciembre. */
 FASES[6]=async()=>{
@@ -654,5 +758,19 @@ FASES[6]=async()=>{
     await menu('Ventas','Cuentas por cobrar');await clic('Cobrar',{en:fila(nombre)});await clic('Confirmar cobro');await clic('Cerrar');
     ver(!fila(nombre)&&S.ventas.filter(v=>v.credito).every(v=>v.saldo===0),'sin saldo pendiente');
     await menu('Inicio');ver(!inicio().innerText.includes(nombre)&&!inicio().querySelector('[data-a="crVenta"]'),'desaparece la alerta');
+  });
+  await caso('V28','Vencimiento automático de diciembre',async()=>{
+    await menu('Ventas','Cotizaciones');await elegir('Estado','Vencida');
+    const c=S.cots.find(x=>x.ref==='Pendiente de enero');
+    ver(fila(c.num).innerText.includes('Vencida')&&c.venc==='2026-12-31','vence sin editar ni cerrar');
+    await elegir('Estado','Todos');
+  });
+  await caso('V29','Conversión del dueño por rango y vendedor',async()=>{
+    await escribir('Desde','2026-12-01');await escribir('Hasta','2026-12-31');
+    const h=capa().innerText;
+    ver(h.includes('2 de 4')&&h.includes('50 %')&&h.includes('Cotizado Bs '+fm(1300))&&h.includes('Vendido Bs '+fm(150)),'dos convertidas, una perdida y una vencida, con devoluciones descontadas');
+    await elegir('Vendedor',vNombre(S.cots[0].vendedor));
+    ver(capa().innerText.includes('2 de 4'),'se atribuyen al vendedor de la cotización');
+    await usuario('Vendedor');ver(!capa().innerText.includes('Conversión de cotizaciones'),'indicador reservado al dueño');await usuario('Dueño');
   });
 };

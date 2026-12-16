@@ -7,9 +7,9 @@
      sigue venciendo en 5 días. Con DEMO_DATOS.fijo (lo usan las pruebas entre una fase y otra) no se corren.
    «Reiniciar datos» vuelve a DEMO_DATOS. Sin Google Sheets lo que se carga vive solo en la pestaña; con Sheets (config.js) se guarda allá (nube.js).
    Cada registro de ejemplo lleva «demo: true» para distinguirlo de los datos reales. */
-const DEMO_CLAVES=['seq','provs','prods','pa','lotes','movs','cps','compras','pagos','ocs','drafts','cats','categs','marcas','clientes','ventas','cobros','reglasVenta','permisosVenta'];
+const DEMO_CLAVES=['seq','provs','prods','pa','lotes','movs','cps','compras','pagos','ocs','drafts','cats','categs','marcas','clientes','ventas','cots','cobros','reglasVenta','permisosVenta'];
 function demoVaciar(){
-  Object.assign(S,{clientes:[],ventas:[],cobros:[],cr:null,vCarros:{},reglasVenta:[],permisosVenta:[],vf:null});
+  Object.assign(S,{clientes:[],ventas:[],cots:[],cotLista:null,cobros:[],cr:null,vCarros:{},reglasVenta:[],permisosVenta:[],vf:null});
   Object.assign(S,{drafts:[],ocs:[],cats:[],categs:[],marcas:[],prods:[],pa:{},lotes:[],movs:[],cps:[],compras:[],pagos:[],
     seq:{id:0,cod:100000,c:0,ii:0,pago:0,mov:0,oc:0},view:'inicio',rol:'DUENO',alm:1,pid:null,cid:null,cf:null,pf:null});
   S.provs=[{id:++S.seq.id,n:'PROVEEDOR DESCONOCIDO',nit:'—',cel:'',dias:0,limite:0,anon:true}];

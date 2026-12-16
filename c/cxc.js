@@ -1,7 +1,7 @@
 /* Cuentas por cobrar. Cada recibo conserva su reparto y el saldo de ese momento.
    La venta lleva el saldo actual y solo los ids de recibos vigentes. */
 VNOM.cxc='Cuentas por cobrar';
-const crCobrado=v=>v?.credito&&v.estado!=='ANULADA'?r2(v.credito-v.saldo):0;
+const crCobrado=v=>v?.credito&&v.estado!=='ANULADA'?r2(v.credito-v.saldo-devAbono(v)):0;
 const crSuma=(L,k='saldo')=>r2(L.reduce((s,x)=>s+x[k],0));
 const crOrden=(a,b)=>a.fecha.localeCompare(b.fecha)||(a.hora||'').localeCompare(b.hora||'')||a.id-b.id;
 const crRecibo=id=>S.cobros.find(p=>p.id==id);
@@ -94,7 +94,7 @@ M.crUnir=m=>{
   const c=vCliente(m.id),d=vCliente(m.otro);
   return {title:'Unir clientes',body:`<div class="g1"><b>Se conserva · ${esc(crIdentidad(c))}</b>${crResumen(c)}
     ${F('Ficha que se quitará',`<select data-b="modals.${S.modals.indexOf(m)}.otro">${opts(S.clientes.filter(x=>x!==c).map(x=>[x.id,crIdentidad(x)]),m.otro,'Elige el duplicado')}</select>`)}
-    ${d?`<p>${crResumen(d)}</p><p>Las ventas y los cobros pasarán a ${esc(c.n)}. Se mantienen sus condiciones de crédito. Saldo conjunto <b>Bs ${fm(crCuenta(c).saldo+crCuenta(d).saldo)}</b>.</p>`:''}</div>`,
+    ${d?`<p>${crResumen(d)}</p><p>Las ventas, las cotizaciones y los cobros pasarán a ${esc(c.n)}. Se mantienen sus condiciones de crédito. Saldo conjunto <b>Bs ${fm(crCuenta(c).saldo+crCuenta(d).saldo)}</b>.</p>`:''}</div>`,
     foot:vPie('crUnirDo','Confirmar unión')};
 };
 A.crUnirDo=()=>{
@@ -103,7 +103,7 @@ A.crUnirDo=()=>{
   for(const k of ['cel','tel','dir','correo','razon'])if(!c[k]&&d[k])c[k]=d[k];
   if(!c.nit&&d.nit){c.nit=d.nit;c.tipo=d.tipo}
   if(d.iniciales)c.iniciales=[...(c.iniciales||[]),...d.iniciales];
-  for(const x of [...S.ventas,...S.cobros])if(x.cliente==d.id){
+  for(const x of [...S.ventas,...S.cots,...S.cobros])if(x.cliente==d.id){
     x.cliente=String(c.id);x.nombre=c.n;x.cel=c.cel||'';
   }
   for(const f of [S.vf,...Object.values(S.vCarros||{})])if(f?.cliente==d.id)f.cliente=String(c.id);
@@ -272,7 +272,8 @@ function docCliente(m){
   const x=crCuenta(c),L=x.deudas.filter(v=>m.fil==='TODAS'||v.saldo);
   const fila=v=>`<tr><td>${fd(v.fecha)}</td><td>${v.num}</td><td>${esc(v.nf)}</td>
     <td class="${crMora(v)?'pd-vx':''}">${fd(v.venc)}</td><td>${fm(v.total)}</td><td>${fm(v.total-v.credito)}</td>
-    <td>${fm(v.credito)}</td><td>${fm(crCobrado(v))}</td><td>${fm(v.saldo)}</td></tr>
+    <td>${fm(v.credito)}</td><td>${fm(crCobrado(v)+devAbono(v))}</td><td>${fm(v.saldo)}</td></tr>
+    ${(v.devols||[]).filter(d=>d.abono).map(d=>`<tr class="pd-pg"><td>${fd(d.fecha)}</td><td>${d.num}</td><td colspan="5">Devolución aplicada a la deuda</td><td>${fm(d.abono)}</td><td>${fm(d.saldo)}</td></tr>`).join('')}
     ${m.det?v.cobros.map(crRecibo).filter(Boolean).map(p=>{
       const l=p.reparto.find(a=>a.id===v.id);
       return `<tr class="pd-pg"><td>${fd(p.fecha)}</td><td>${p.num}</td><td colspan="5">${esc(p.por)} · ${esc(vPagoTexto(p))}</td><td>${fm(l.monto)}</td><td>${fm(l.saldo)}</td></tr>`;
@@ -281,7 +282,7 @@ function docCliente(m){
     ${pdfHd('CUENTAS POR COBRAR',`<b class="pd-t">ESTADO DE CUENTA</b><span>Al ${fd(HOY)}</span><span>${esc(c.n)}</span><span>NIT/CI ${esc(c.nit)||'—'}</span><span>Límite Bs ${fm(vLimite(c))} · ${sN(vDias(c),'día')}</span>`)}
     <table class="pd-tb pd-c"><thead><tr><th>FECHA</th><th>VENTA</th><th>FACTURA</th><th>VENCE</th><th>IMPORTE</th><th>ADELANTO</th><th>DEBE</th><th>HABER</th><th>SALDO</th></tr></thead>
     <tbody>${L.map(fila).join('')||'<tr><td colspan="9">Sin movimientos.</td></tr>'}</tbody>
-    <tfoot><tr><td colspan="4">TOTALES Bs</td>${[v=>v.total,v=>v.total-v.credito,v=>v.credito,crCobrado,v=>v.saldo].map(f=>`<td>${sumF(L,f)}</td>`).join('')}</tr></tfoot></table>
+    <tfoot><tr><td colspan="4">TOTALES Bs</td>${[v=>v.total,v=>v.total-v.credito,v=>v.credito,v=>crCobrado(v)+devAbono(v),v=>v.saldo].map(f=>`<td>${sumF(L,f)}</td>`).join('')}</tr></tfoot></table>
     <p class="pd-nota">Vencido Bs ${fm(x.vencido)} · ${sN(x.dias,'día')} de mora</p></article>`;
   const txt=['Estado de cuenta · Mundo Riego',c.n,fd(HOY),...L.map(v=>v.num+' · Vence '+fd(v.venc)+' · Saldo Bs '+fm(v.saldo)),'Total Bs '+fm(x.saldo)].join('\n');
   return {title:'Estado de cuenta · '+c.n,html,txt,wa:true,cel:c.cel,

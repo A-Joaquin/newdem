@@ -1,7 +1,7 @@
 /* Ventas al contado y a crédito. El formulario vive en la pestaña. Solo la confirmación toca el kardex. */
 ROL.VENDEDOR='Vendedor';
 Object.assign(ORIG,{EDIT_VENTA:'Edición de venta',ANU_VENTA:'Anulación de venta'});
-const vReglas=()=>({id:'venta',tasa:13,verCosto:false,dias:15,maximo:30,limite:0,inicial:false,...S.reglasVenta[0]});
+const vReglas=()=>({id:'venta',tasa:13,verCosto:false,dias:15,maximo:30,limite:0,inicial:false,validez:15,motivos:'Precio, Sin stock, Compró en otro lado, Sin respuesta',devDia:false,...S.reglasVenta[0]});
 const vDias=c=>c?.dias??vReglas().dias;
 const vLimite=c=>c?.limite??vReglas().limite;
 const vPlazo=x=>/^\d{1,4}$/.test(String(x))&&+x>0;
@@ -16,7 +16,8 @@ const vSelector=()=>S.rol==='VENDEDOR'&&vUsuarios()[0]!=='VENDEDOR'?
 const vCostoVisible=()=>vDueno()||vReglas().verCosto;
 const vRegistro=id=>S.ventas.find(v=>v.id==id);
 const vCliente=id=>S.clientes.find(c=>c.id==id);
-const vEdita=v=>v?.estado==='VIGENTE'&&(vDueno()||S.rol==='VENDEDOR'&&v.vendedor===vUsuario()&&v.fecha===HOY);
+const vPuedeCorregir=v=>v?.estado==='VIGENTE'&&(vDueno()||S.rol==='VENDEDOR'&&v.vendedor===vUsuario()&&v.fecha===HOY);
+const vEdita=v=>vPuedeCorregir(v)&&!v.devols?.length;
 const vAnula=v=>vDueno()&&vEdita(v)&&diasEntre(v.fecha,HOY)<=7&&!v.cobros?.length;
 const vModal=()=>S.modals.at(-1);
 const vCampo=(path,val,attr='')=>`<input data-b="${path}" value="${esc(val)}" ${attr}>`;
@@ -28,13 +29,13 @@ const vValido=(x,d=2)=>new RegExp('^\\d+([.,]\\d{1,'+d+'})?$').test(String(x).tr
 const vNueva=()=>({alm:S.alm,vendedor:vUsuario(),cliente:'',nit:'',razon:'',factura:false,nf:'',lines:[],desc:'',dm:'BS',obs:'',motivo:'',q:'',cat:''});
 
 ON.rol=()=>{
-  if(S.rol!=='VENDEDOR'&&!['venta','ventas','cxc','clientes'].includes(S.view))return;
+  if(S.rol!=='VENDEDOR'&&!['venta','ventas','cotiz','cxc','clientes'].includes(S.view))return;
   S.mopen=null;S.guia=false;S.modals=[];
   if(S.rol==='VENDEDOR'){
     if(S.vf?.edit&&!vEdita(vRegistro(S.vf.edit)))S.vf=null;
     if(S.vf)S.vf.vendedor=vUsuario();
-    if(!['venta','ventas','cxc','clientes'].includes(S.view))go({view:'venta'});
-  }else if(S.rol==='ALMACENERO'&&['venta','ventas','cxc','clientes'].includes(S.view))go({view:'inicio'});
+    if(!['venta','ventas','cotiz','cxc','clientes'].includes(S.view))go({view:'venta'});
+  }else if(S.rol==='ALMACENERO'&&['venta','ventas','cotiz','cxc','clientes'].includes(S.view))go({view:'inicio'});
 };
 const vGuia=A.guia;
 A.guia=()=>S.rol==='VENDEDOR'?S.modals.push({type:'aviso',title:'Ventas',html:'Busca por nombre o código. Usa F9 para elegir varios productos y F4 para pagar. En Ventas puedes editar tus ventas de hoy.'}):vGuia();
@@ -49,6 +50,9 @@ M.vReglas=m=>{
     ${F('Días de crédito por defecto',vCampo(b+'.dias',m.dias,'inputmode="numeric"'))}
     ${F('Plazo máximo (días)',vCampo(b+'.maximo',m.maximo,'inputmode="numeric"'))}
     <label class="chk"><input type="checkbox" data-b="${b}.inicial" ${m.inicial?'checked':''}> Habilitar saldo inicial de SIESAM en Clientes</label>
+    ${F('Validez de cotizaciones (días)',vCampo(b+'.validez',m.validez,'inputmode="numeric"'))}
+    ${F('Motivos de pérdida separados por comas',vCampo(b+'.motivos',m.motivos))}
+    <label class="chk"><input type="checkbox" data-b="${b}.devDia" ${m.devDia?'checked':''}> El Vendedor puede devolver sus ventas de hoy sin autorización</label>
     <p class="hint">El límite y los días rigen para fichas sin valores propios. Con límite cero, solo el dueño puede autorizar crédito.</p>
     <p class="hint">El recargo se aplica una sola vez después de los descuentos. Las ventas facturadas conservan su porcentaje.</p></div>`,foot:vPie('vRegGuardar','Guardar')};
 };
@@ -56,7 +60,8 @@ A.vRegGuardar=()=>{
   const m=vModal();
   if(!vDueno()||!vValido(m.tasa)||num(m.tasa)>100)return toast('Indica un porcentaje entre 0 y 100.');
   if(!vValido(m.limite)||!vPlazo(m.dias)||!vPlazo(m.maximo)||+m.dias>+m.maximo)return toast('Revisa el límite y los días de crédito. El plazo por defecto debe estar dentro del máximo.');
-  S.reglasVenta=[{id:'venta',dias:+m.dias,maximo:+m.maximo,limite:num(m.limite),inicial:m.inicial,tasa:num(m.tasa),verCosto:m.verCosto,nombres:[...new Set(m.lista.split(',').map(n=>n.trim()).filter(Boolean))]}];A.close();
+  if(!vPlazo(m.validez)||!m.motivos.split(',').some(t=>t.trim()))return toast('Indica días de validez y al menos un motivo de pérdida.');
+  S.reglasVenta=[{id:'venta',validez:+m.validez,motivos:m.motivos.trim(),devDia:m.devDia,dias:+m.dias,maximo:+m.maximo,limite:num(m.limite),inicial:m.inicial,tasa:num(m.tasa),verCosto:m.verCosto,nombres:[...new Set(m.lista.split(',').map(n=>n.trim()).filter(Boolean))]}];A.close();
 };
 
 /* Clientes */
@@ -102,7 +107,7 @@ A.vCliGuardar=()=>{
 };
 ON.vCliente=()=>{
   const f=S.vf,c=vCliente(f.cliente);
-  f.nit=c?.nit||'';f.razon=c?.razon||c?.n||'';
+  f.contacto='';f.cel='';f.nit=c?.nit||'';f.razon=c?.razon||c?.n||'';
 };
 
 /* Cálculo por presentación y descuento real de cada línea, antes del recargo. */
@@ -122,7 +127,7 @@ function vCalcular(f){
     if(!vValido(l.q,3)||!vValido(l.pu)||!qb||!pu||sub<=0||l.desc&&!vValido(l.desc))error='Revisa cantidad, precio y descuento de '+p.n;
     if(p.tipo==='KIT')p.comp.forEach(c=>pedir(c.pid,qb*num(c.q)));
     if(p.tipo==='PRODUCTO')pedir(p.id,qb);
-    return {...l,n:p.n,cod:p.cod,marca:nmOf(S.marcas,p.marca),unidad:pr?.n||uab(p.uni),fac,q,qb,pu,dl,sub,costo:costoOf(p,alm)*fac};
+    return {...l,componentes:p.tipo==='KIT'?clone(p.comp):undefined,n:p.n,cod:p.cod,marca:nmOf(S.marcas,p.marca),unidad:pr?.n||uab(p.uni),fac,q,qb,pu,dl,sub,costo:costoOf(p,alm)*fac};
   });
   const sub=r2(lines.reduce((s,l)=>s+l.sub,0)),dg=vDesc(f,sub),base=r2(sub-dg);
   const tasa=f.factura?(f.tasa??vReglas().tasa):0,recargo=r2(base*tasa/100),total=r2(base+recargo);
@@ -169,8 +174,8 @@ function vJuntar(c){
   }
   return R;
 }
-function vMover(v,plan,tipo){
-  const alm=v.alm,info={fecha:HOY,doc:v.num,tipo};
+function vMover(v,plan,tipo,doc=v.num){
+  const alm=v.alm,info={fecha:HOY,doc,tipo};
   for(const x of vJuntar(plan.cambios)){
     const p=P(x.pid);
     if(x.q>0)salida(p,alm,x.q,x.costo,{...info,lote:x.lote,docOrig:x.docOrig});
@@ -201,6 +206,7 @@ A.vAgregar=t=>vAgregar(P(t.dataset.id));
 A.vQuitar=t=>S.vf.lines.splice(+t.dataset.id,1);
 ON.vPres=t=>{
   const l=S.vf.lines[t.dataset.i],p=P(l.pid);
+  delete l.cotizado;delete l.lista;
   l.pu=inp(vPrecio(p,S.vf.alm,uniLine(p,l.pres)?.factor));
 };
 ON.vPagina=()=>S.vf.pg=1;
@@ -256,6 +262,8 @@ function vLinea(l,i){
   const sem=l.bajo?['down','Bajo el costo']:bajo&&l.costo?['wait','Margen bajo']:['up','Bien'];
   return `<div class="v-linea">
     <div class="v-flex"><b>${esc(l.n)}</b>${vBoton('vQuitar','Quitar',i)}</div>
+    ${x.cotizado!=null&&sug!==x.lista?`<div class="note">Cambió el precio de lista de Bs ${fm(x.lista)} a Bs ${fm(sug)}. Cotizado en Bs ${fm(x.cotizado)}.
+      ${vBoton('cotPrecio',num(x.pu)===sug?'Volver al cotizado':'Usar precio actual',i)}</div>`:''}
     <div class="v-cant">
     ${F('Presentación',`<select data-b="${b}.pres" data-on="vPres" data-i="${i}">${opts([[-1,nmOf(S.unis,p.uni)],...p.pres.map((r,j)=>[j,r.n])],l.pres)}</select>`)}
     ${F('Cant.',vMonto(b+'.q',x.q))}${F('P.U.',vMonto(b+'.pu',x.pu))}${vDescuento(b,x,'Desc.')}</div>
@@ -269,11 +277,13 @@ function vCarrito(f,k){
     ${k.lines.map(vLinea).join('')||'<p class="empty">Elige productos o búscalos con F9.</p>'}
     <div class="v-cant v-dos">${vDescuento('vf',f,'Descuento general')}${F('Observaciones',vCampo('vf.obs',f.obs))}</div>
     <label class="chk"><input type="checkbox" data-b="vf.factura" ${f.factura?'checked':''}> Con factura (+${fq(f.tasa??vReglas().tasa)} %)</label>
-    ${f.factura?`<div class="g">${F('NIT o CI',vCampo('vf.nit',f.nit),{req:true})}${F('Razón social',vCampo('vf.razon',f.razon),{req:true})}${F('N.º de factura',vCampo('vf.nf',f.nf,'placeholder="Puede llenarse después"'))}</div>`:''}
+    ${f.factura?`<div class="g">${F('NIT o CI',vCampo('vf.nit',f.nit),{req:true})}${F('Razón social',vCampo('vf.razon',f.razon),{req:true})}${f.cot?'':F('N.º de factura',vCampo('vf.nf',f.nf,'placeholder="Puede llenarse después"'))}</div>`:''}
+    ${f.cot?'':`<label class="chk"><input type="checkbox" data-b="vf.pendiente" ${f.pendiente?'checked':''}> Entrega pendiente</label>
+    ${f.pendiente?F('Fecha de entrega',vCampo('vf.entrega',f.entrega,'type="date"'),{req:true}):''}`}
     ${f.edit?F('Motivo de edición',vCampo('vf.motivo',f.motivo),{req:true}):''}
     ${f.factura||k.dg?`<div class="hint">Subtotal Bs ${fm(k.sub)} · Descuento Bs ${fm(k.dg)} · Recargo Bs ${fm(k.recargo)}</div>`:''}
-    ${k.bajo&&!vDueno()?perm?`<span class="ch ${perm.estado==='AUTORIZADO'?'up':'wait'}">Precio · ${perm.estado}</span>`:vBoton('vPedir','Pedir autorización al dueño'):''}
-    <div class="v-flex v-total"><strong>Bs ${fm(k.total)}</strong><button class="btn pri" data-a="vPagar">${f.edit?'Guardar cambios':'Realizar venta'} (F4)</button></div>
+    ${!f.cot&&k.bajo&&!vDueno()?perm?`<span class="ch ${perm.estado==='AUTORIZADO'?'up':'wait'}">Precio · ${perm.estado}</span>`:vBoton('vPedir','Pedir autorización al dueño'):''}
+    <div class="v-flex v-total"><strong>Bs ${fm(k.total)}</strong><button class="btn pri" data-a="vPagar">${f.cot?'Guardar cotización':f.edit?'Guardar cambios':'Realizar venta'} (F4)</button></div>
   </section>`;
 }
 V.venta=()=>{
@@ -281,22 +291,24 @@ V.venta=()=>{
   const porAlm=S.vCarros||(S.vCarros={});
   if(S.vf&&S.vf.alm!==S.alm){porAlm[S.vf.alm]=S.vf;S.vf=null}
   const f=S.vf||(S.vf=porAlm[S.alm]||vNueva());
-  if(!f.edit)delete porAlm[S.alm];
+  if(porAlm[S.alm]===f||!f.edit&&!f.cot&&!f.origen)delete porAlm[S.alm];
   if(S.rol==='VENDEDOR'&&f.edit&&!vEdita(vRegistro(f.edit))){delete porAlm[S.alm];S.vf=null;return V.venta()}
   if(!vDueno())f.vendedor=vUsuario();
-  const c=vCliente(f.cliente);
-  return `<div class="ph"><div><h1>${f.edit?'Editar venta '+esc(vRegistro(f.edit)?.num):'Punto de venta'}</h1><p class="sub">${esc(almN(f.alm))} · ${fd(HOY)}</p></div>
-    <div class="acts">${vDueno()?vBoton('vReglas','Reglas de venta'):''}<button class="btn" data-a="go" data-v="ventas">Lista de ventas</button></div></div>
+  const c=vCliente(f.cliente),k=vCalcular(f);
+  return `<div class="ph"><div><h1>${f.edit?'Editar venta '+esc(vRegistro(f.edit)?.num):f.cot?'Cotizar'+(f.cot.id?' · '+cotDe(f.cot.id)?.num:''):f.origen?'Vender · '+cotDe(f.origen)?.num:'Punto de venta'}</h1><p class="sub">${esc(almN(f.alm))} · ${fd(HOY)}</p></div>
+    <div class="acts">${!f.edit&&!f.origen&&!f.cot?.id?vBoton('cotModo',f.cot?'Vender':'Cotizar','','pri'):''}
+    <button class="btn" data-a="go" data-v="cotiz">Cotizaciones</button>${vDueno()?vBoton('vReglas','Reglas de venta'):''}<button class="btn" data-a="go" data-v="ventas">Lista de ventas</button></div></div>
     <div class="sec v-cliente">${F('Cliente',`<select data-b="vf.cliente" data-on="vCliente">${opts(S.clientes.map(x=>[x.id,x.n+(x.nit?' · '+x.nit:'')]),f.cliente,'Cliente de mostrador')}</select>`)}
-    ${vBoton('vFicha','+ Nuevo cliente')}<span class="hint">${c?(c.cel?'Cel. '+esc(c.cel)+'<br>':'')+crResumen(c):'Al contado'}</span>
+    ${vBoton('vFicha','+ Nuevo cliente')}<span class="hint">${c?(c.cel?'Cel. '+esc(c.cel)+'<br>':'')+crResumen(c):f.cot?'Nombre y celular requeridos':f.contacto?esc(f.contacto)+' · '+esc(f.cel):'Al contado'}</span>
     ${F('Vendedor',`<select data-b="vf.vendedor" ${vDueno()?'':'disabled'}>${opts([...new Set(['DUENO',...vUsuarios(),f.vendedor])].map(k=>[k,vNombre(k)]),f.vendedor)}</select>`)}</div>
-    <div class="v-pos">${vCatalogo(f)}${vCarrito(f,vCalcular(f))}</div>`;
+    ${f.cot?cotCampos(f,c):f.origen?vError(k.error||vStock(f.alm,k.demanda).error):''}
+    <div class="v-pos">${vCatalogo(f)}${vCarrito(f,k)}</div>`;
 };
-A.vReset=()=>{const ed=S.vf.edit;S.vf=null;if(ed)go({view:'ventas'})};
+A.vReset=()=>{const {edit,cot,origen}=S.vf;S.vf=null;if(cot||origen)go({view:'cotiz'});else if(edit)go({view:'ventas'})};
 
 
 /* Permiso de un solo uso para este carrito, día, cliente, almacén y costos. */
-const vFirma=(f,k)=>JSON.stringify([HOY,f.edit,f.alm,f.vendedor,f.cliente,f.nit,f.razon,f.factura,k.tasa,k.dg,k.total,
+const vFirma=(f,k)=>JSON.stringify([HOY,f.edit,f.origen,f.version,f.contacto,f.cel,f.alm,f.vendedor,f.cliente,f.nit,f.razon,f.factura,k.tasa,k.dg,k.total,
   k.lines.map(l=>[l.pid,l.fac,l.q,l.pu,l.dl,r4(l.costo)])]);
 const vPermiso=(f,k)=>S.permisosVenta.find(x=>x.id===f.permiso&&x.firma===vFirma(f,k));
 A.vPedir=()=>{
@@ -305,18 +317,20 @@ A.vPedir=()=>{
   if(!k.bajo||vPermiso(f,k))return;
   f.permiso=++S.seq.id;
   S.permisosVenta.push({id:f.permiso,firma:vFirma(f,k),estado:'PENDIENTE',fecha:HOY,hora:ahora(),alm:f.alm,vendedor:f.vendedor,
-    nombre:vCliente(f.cliente)?.n||'Cliente de mostrador',lines:k.lines.filter(l=>l.bajo),total:k.total});
+    nombre:vCliente(f.cliente)?.n||f.contacto||'Cliente de mostrador',lines:k.lines.filter(l=>l.bajo),total:k.total});
   toast('Solicitud registrada. Espera la autorización del dueño antes de pagar.');
 };
 A.vPermiso=t=>{
   const p=S.permisosVenta.find(x=>x.id==t.dataset.id);
-  if(!vDueno()||p?.estado!=='PENDIENTE')return;
+  if(!vDueno()||p?.dev||p?.estado!=='PENDIENTE')return;
   p.estado=t.dataset.estado;p.resuelto=ahora();
 };
 function vValidar(f,k){
   const v=vRegistro(f.edit);
   if(!['DUENO','VENDEDOR'].includes(S.rol)||S.alm!==f.alm||!vDueno()&&f.vendedor!==vUsuario())return 'Revisa el usuario y el almacén.';
   if(f.edit&&(!vEdita(v)||v.hist.length!==f.version))return 'La venta cambió o ya no puedes editarla. Abre la lista de ventas.';
+  if(f.origen&&!cotActual(f.origen,f.version))return 'La cotización cambió o ya está cerrada. Revisa la lista.';
+  if(f.pendiente&&(!vFecha(f.entrega)||f.entrega<(v?.fecha||HOY)))return 'Indica una fecha de entrega desde la fecha de venta.';
   if(k.error)return k.error;
   if(f.cliente&&!vCliente(f.cliente))return 'Selecciona de nuevo el cliente.';
   if(v?.cobros?.length&&v.cliente!=f.cliente)return 'Anula los cobros antes de cambiar de cliente.';
@@ -329,6 +343,7 @@ function vValidar(f,k){
 /* Pago y adelanto. El cambio solo puede salir del efectivo recibido. */
 const vMetodos={EFECTIVO:'Efectivo',QR:'QR',TRANSFERENCIA:'Transferencia',TARJETA:'Tarjeta'};
 A.vPagar=()=>{
+  if(S.vf.cot)return cotGuardar();
   const f=S.vf,k=vCalcular(f),v=vRegistro(f.edit);
   const err=vValidar(f,k)||vStock(f.alm,k.demanda,v?.salidas).error;
   if(err)return toast(err);
@@ -408,7 +423,7 @@ M.vPago=m=>{
 function vResumen(v){
   return [v.nombre,vNombre(v.vendedor),...v.lines.map(l=>`${l.n} · ${fq(l.q)} ${l.unidad} × ${fm(l.pu)} − ${fm(l.dl)} ${l.nota||''}`),
     'Descuento general Bs '+fm(v.dg),v.factura?`Factura ${v.nf||'pendiente'} · ${v.nit} ${v.razon} (+${fq(v.tasa)} %)`:'Sin factura',
-    v.obs,vPagoTexto(v),v.excepcion&&vConstancia(v),'Total Bs '+fm(v.total)].filter(Boolean).join(' · ');
+    v.obs,v.entrega&&'Por entregar '+fd(v.entrega),vPagoTexto(v),v.excepcion&&vConstancia(v),'Total Bs '+fm(v.total)].filter(Boolean).join(' · ');
 }
 const vConstancia=({excepcion:x})=>`Crédito autorizado por ${x.por} · ${fd(x.fecha)} ${x.hora} · ${x.motivo} · Saldo del cliente Bs ${fm(x.saldo)}`;
 const vPagoTexto=(v,credito=true)=>[
@@ -433,7 +448,7 @@ A.vConfirmar=()=>{
   }
   const id=o?.id||++S.seq.id,c=vCliente(f.cliente);
   const v={id,num:o?.num||'V-'+pad(id),fecha:o?.fecha||HOY,hora:o?.hora||ahora(),usuario:o?.usuario||vUsuario(),
-    vendedor:f.vendedor,alm:f.alm,estado:'VIGENTE',cliente:f.cliente,nombre:c?.n||'Cliente de mostrador',cel:c?.cel||'',
+    vendedor:f.vendedor,alm:f.alm,estado:'VIGENTE',cliente:f.cliente,nombre:c?.n||f.contacto||'Cliente de mostrador',cel:c?.cel||f.cel||'',
     factura:f.factura,nit:f.factura?f.nit.trim():'',razon:f.factura?f.razon.trim():'',nf:f.factura?f.nf.trim():'',
     obs:f.obs,desc:f.desc,dm:f.dm,lines:k.lines,sub:k.sub,dg:k.dg,tasa:k.tasa,recargo:k.recargo,total:k.total,
     pagos,cambio:r.cambio,hist:o?.hist||[],autorizado:k.bajo?'Dueño':''};
@@ -441,11 +456,15 @@ A.vConfirmar=()=>{
     Object.assign(v,{credito:r2(k.total-r.recibido),venc:m.venc,saldo:r.saldo,cobros:o?.cobros||[]});
     if(riesgo.aviso)v.excepcion={fecha:HOY,hora:ahora(),por:ROL[S.rol],motivo:riesgo.aviso,saldo:riesgo.nuevo};
   }
+  if(f.pendiente)v.entrega=f.entrega;
+  if(o?.entregada&&!f.pendiente)v.entregada=o.entregada;
+  if(o?.cotId||f.origen)v.cotId=o?.cotId||f.origen;
   if(o?.demo)v.demo=true;
   if(k.bajo&&!vDueno()){v.permiso=f.permiso;vPermiso(f,k).estado='USADO'}
   if(o)v.hist.push({fecha:HOY,hora:ahora(),por:vNombre(vUsuario()),motivo:f.motivo.trim(),antes:vResumen(o),despues:vResumen(v)});
   vMover(v,plan,o?'EDIT_VENTA':'VENTA');
   if(o)S.ventas[S.ventas.indexOf(o)]=v;else S.ventas.push(v);
+  if(f.origen)Object.assign(cotDe(f.origen),{venta:id,estado:'Convertida'});
   S.vf=null;S.modals=[];
   if(o)go({view:'ventas'});
   vAbrir(id);
@@ -459,6 +478,7 @@ A.vEditar=t=>{
   }
   S.alm=v.alm;
   S.vf={...vNueva(),edit:v.id,version:v.hist.length,vendedor:v.vendedor,cliente:v.cliente,nit:v.nit,razon:v.razon,
+    pendiente:!!v.entrega,entrega:v.entrega,contacto:v.cliente?'':v.nombre,cel:v.cel,
     factura:v.factura,nf:v.nf,tasa:v.factura?v.tasa:null,obs:v.obs,desc:v.desc,dm:v.dm,
     lines:v.lines.map(l=>({pid:l.pid,pres:l.pres,q:inp(l.q),pu:inp(l.pu),desc:l.desc,dm:l.dm,nota:l.nota}))};
   go({view:'venta'});
@@ -490,19 +510,22 @@ const vHistoria=v=>v.hist.map(h=>`<details class="v-hist"><summary>${fd(h.fecha)
 function vFila(v){
   const an=v.estado==='ANULADA';
   return `<tr class="${an?'v-an':''}"><td><b>${esc(v.num)}</b><br>${fd(v.fecha)} ${v.hora}<br>${esc(almN(v.alm))}
+    ${v.cotId?'<br>'+vBoton('cotVer',cotDe(v.cotId)?.num||'Cotización',v.cotId):''}
+    ${!an&&v.entrega?`<br><b class="ch wait">Por entregar · ${fd(v.entrega)}</b> ${vBoton('vEntregar','Marcar entregada',v.id)}`:v.entregada?' · Entregada '+fd(v.entregada.fecha):''}
     ${an?`<br><b>Anulada</b> · ${fd(v.anEn)} ${v.anHora} · ${esc(v.anPor)} · ${esc(v.motivo)}`:''}</td>
     <td>${esc(v.nombre)}<br>${esc(vPagoTexto(v))}
     ${v.excepcion?`<br><span class="hint">${esc(vConstancia(v))}</span>`:''}
     ${Object.entries(v.pagos).filter(([,p])=>p.foto).map(([met])=>`<button class="link" data-a="vFoto" data-id="${v.id}" data-met="${met}">Comprobante ${vMetodos[met]}</button>`).join('')}</td>
     <td>${v.lines.map(l=>`<div>${esc(l.n)} · ${fq(l.q)} ${esc(l.unidad)} × ${fm(l.pu)}${l.dl?' − '+fm(l.dl):''} = <b>${fm(l.sub)}</b></div>`).join('')}
+    ${devResumen(v)}
     ${v.hist.length?`<details><summary>Ediciones (${v.hist.length})</summary>${vHistoria(v)}</details>`:''}</td>
     <td>${esc(vNombre(v.usuario))}</td><td>${esc(vNombre(v.vendedor))}</td><td>${v.factura?'Sí · '+(esc(v.nf)||'Falta N.º'):'No'}</td>
-    <td class="r"><b>${fm(v.total)}</b></td><td><div class="bar">${vBoton('vVer','Ver',v.id)}${!an&&v.saldo?vBoton('crVenta','Cobrar',v.id,'pri'):''}${vEdita(v)?vBoton('vEditar','Editar',v.id,'edit'):''}${vAnula(v)?vBoton('vAnular','Anular',v.id,'danger'):''}</div></td></tr>`;
+    <td class="r"><b>${fm(v.total)}</b></td><td><div class="bar">${vBoton('vVer','Ver',v.id)}${devAccion(v)}${!an&&v.saldo?vBoton('crVenta','Cobrar',v.id,'pri'):''}${vEdita(v)?vBoton('vEditar','Editar',v.id,'edit'):''}${vAnula(v)?vBoton('vAnular','Anular',v.id,'danger'):''}</div></td></tr>`;
 }
 V.ventas=()=>{
   const g=S.vLista||(S.vLista={q:'',per:'Todo',desde:HOY,hasta:HOY,mes:HOY.slice(0,7)});
   const fecha=d=>g.per==='Todo'||(g.per==='Mes'?d.startsWith(g.mes):g.per==='Fecha'?d===g.desde:d>=g.desde&&d<=g.hasta);
-  const L=S.ventas.filter(v=>fecha(v.fecha)&&(!g.falta||v.factura&&!v.nf&&v.estado==='VIGENTE')&&
+  const L=S.ventas.filter(v=>(!g.pendientes||v.entrega&&v.estado==='VIGENTE')&&fecha(v.fecha)&&(!g.falta||v.factura&&!v.nf&&v.estado==='VIGENTE')&&
     norm([v.num,v.nombre,v.nit,v.nf,vNombre(v.vendedor),almN(v.alm),...v.lines.map(l=>l.n)].join(' ')).includes(norm(g.q)))
     .sort((a,b)=>b.fecha.localeCompare(a.fecha)||b.id-a.id);
   const dia=(k,t)=>`<label class="cld">${t}${vCampo('vLista.'+k,g[k],'type="'+(k==='mes'?'month':'date')+'"')}</label>`;
@@ -510,13 +533,14 @@ V.ventas=()=>{
     <div class="bar">${vCampo('vLista.q',g.q,'type="search" placeholder="Venta, cliente, producto, vendedor o almacén"')}
     <select data-b="vLista.per" aria-label="Período">${opts(['Todo','Fecha','Rango','Mes'].map(t=>[t,t]),g.per)}</select>
     ${g.per==='Mes'?dia('mes','Mes'):g.per==='Fecha'?dia('desde','Fecha'):g.per==='Rango'?dia('desde','Desde')+dia('hasta','Hasta'):''}
+    <label class="chk"><input type="checkbox" data-b="vLista.pendientes" ${g.pendientes?'checked':''}> Por entregar</label>
     <label class="chk"><input type="checkbox" data-b="vLista.falta" ${g.falta?'checked':''}> Falta N.º de factura</label></div>
     <div class="scroll"><table class="tbl stack"><thead><tr><th>Venta</th><th>Cliente y pago</th><th>Productos</th><th>Usuario</th><th>Vendedor</th><th>Apl. fact.</th><th class="r">Total Bs</th><th>Acciones</th></tr></thead>
     <tbody>${L.map(vFila).join('')||'<tr><td colspan="8" class="empty">Sin ventas para mostrar.</td></tr>'}</tbody></table></div>`;
 };
 function vInicio(){
   if(!vDueno())return '';
-  const P=S.permisosVenta.filter(p=>p.estado==='PENDIENTE'&&p.fecha===HOY);
+  const P=S.permisosVenta.filter(p=>!p.dev&&p.estado==='PENDIENTE'&&p.fecha===HOY);
   const E=S.ventas.filter(v=>v.hist.length);
   if(!P.length&&!E.length)return '';
   return `<section class="sec g1"><h2>Ventas</h2>
@@ -529,6 +553,9 @@ function vInicio(){
 }
 
 /* M.pdf aporta zoom, impresión, descarga y el envío manual por WhatsApp. */
+const vTablaDoc=v=>`<table class="pd-tb pd-c"><thead><tr><th>CÓDIGO</th><th>PRODUCTO</th><th>MARCA</th><th>UNIDAD</th><th>CANT.</th><th>P.U.</th><th>DESC.</th><th>TOTAL</th></tr></thead>
+    <tbody>${v.lines.map(l=>`<tr><td>${l.cod}</td><td>${esc(l.n)}${l.nota?'<br>'+esc(l.nota):''}</td><td>${esc(l.marca)}</td><td>${esc(l.unidad)}</td><td>${fq(l.q)}</td><td>${fm(l.pu)}</td><td>${fm(l.dl)}</td><td>${fm(l.sub)}</td></tr>`).join('')}</tbody>
+    <tfoot>${[['Subtotal',v.sub],['Descuento general',-v.dg],['Recargo con factura '+fq(v.tasa)+' %',v.recargo],['TOTAL Bs',v.total]].filter(([,n])=>n).map(([t,n])=>`<tr><td colspan="7">${t}</td><td>${fm(n)}</td></tr>`).join('')}</tfoot></table>`;
 function docVenta(m){
   const v=vRegistro(m.id),an=v?.estado==='ANULADA';
   if(m.met||m.preview)return {title:m.preview?'Comprobante':'Comprobante '+vMetodos[m.met]+' · '+v.num,html:`<article class="pdf"><img class="v-foto" src="${esc(m.preview?getp(m.preview):v.pagos[m.met]?.foto)}" alt="Comprobante"></article>`};
@@ -537,10 +564,10 @@ function docVenta(m){
     ${pdfHd(esc(almN(v.alm)),`<b class="pd-t">${titulo}</b><span>${v.num}</span><span>${fd(v.fecha)} ${v.hora}</span><span>Vendedor · ${esc(vNombre(v.vendedor))}</span>`)}
     <p class="pd-pv"><b>Cliente</b> ${esc(v.nombre)} ${v.cel?' · Cel. '+esc(v.cel):''}
     ${v.factura?`<br>${esc(v.razon)} · NIT/CI ${esc(v.nit)} · Factura ${esc(v.nf)||'pendiente de número'}`:''}</p>
-    <table class="pd-tb pd-c"><thead><tr><th>CÓDIGO</th><th>PRODUCTO</th><th>MARCA</th><th>UNIDAD</th><th>CANT.</th><th>P.U.</th><th>DESC.</th><th>TOTAL</th></tr></thead>
-    <tbody>${v.lines.map(l=>`<tr><td>${l.cod}</td><td>${esc(l.n)}${l.nota?'<br>'+esc(l.nota):''}</td><td>${esc(l.marca)}</td><td>${esc(l.unidad)}</td><td>${fq(l.q)}</td><td>${fm(l.pu)}</td><td>${fm(l.dl)}</td><td>${fm(l.sub)}</td></tr>`).join('')}</tbody>
-    <tfoot>${[['Subtotal',v.sub],['Descuento general',-v.dg],['Recargo con factura '+fq(v.tasa)+' %',v.recargo],['TOTAL Bs',v.total]].filter(([,n])=>n).map(([t,n])=>`<tr><td colspan="7">${t}</td><td>${fm(n)}</td></tr>`).join('')}</tfoot></table>
+    ${vTablaDoc(v)}
     <p class="pd-son"><b>Son:</b> ${esc(letrasBs(v.total))}</p><p>${esc(vPagoTexto(v))}${v.cambio?' · Cambio Bs '+fm(v.cambio):''}</p>
+    ${v.entrega&&!an?`<p>Entrega pendiente · ${fd(v.entrega)}</p>`:''}
+    ${(v.devols||[]).map(d=>`<p>${d.num} · ${fd(d.fecha)} · ${esc(devTexto(d))}</p>`).join('')}
     <p>${esc(v.obs)}</p>${an?`<p class="pd-an">ANULADA · ${esc(v.motivo)}</p>`:''}
     <div class="pd-firmas"><span>Entregué conforme</span><span>Recibí conforme</span></div></article>`;
   const txt=[title+' · Mundo Riego',fd(v.fecha),v.nombre,...v.lines.map(l=>`${fq(l.q)} ${l.unidad} · ${l.n} · Bs ${fm(l.sub)}`),

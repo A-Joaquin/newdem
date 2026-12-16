@@ -16,7 +16,7 @@ Las pruebas cargan los ejemplos **usando las pantallas del sistema**. Cada fase 
   node nube-prueba.js
   ```
 
-  La fase 5 prueba clientes, ventas al contado y a crédito, cobros y unificación de fichas sobre el stock de la fase 4. La fase 6 retoma su saldo el 8 de enero para comprobar la mora, el bloqueo al Vendedor y el cobro final. La prueba de nube usa una hoja falsa en memoria y dos perfiles de Chrome. **El demo se entrega limpio** con `DEMO_DATOS=null`. No ejecutar `final`, que sobrescribe `datos-demo.js`.
+  La fase 5 prueba clientes, ventas al contado y a crédito, cobros y unificación de fichas sobre el stock de la fase 4. Los casos V19–V27b agregan cotizaciones, precios, entrega pendiente y devoluciones al contado, a crédito y mixtas. La fase 6 retoma su saldo el 8 de enero para comprobar la mora, el bloqueo al Vendedor y el cobro final. V28–V29 verifican vencimiento y conversión de las cotizaciones de diciembre. La prueba de nube usa una hoja falsa en memoria y dos perfiles de Chrome. **El demo se entrega limpio** con `DEMO_DATOS=null`. No ejecutar `final`, que sobrescribe `datos-demo.js`.
 
 ## Casos probados (85 comprobaciones, todas bien)
 

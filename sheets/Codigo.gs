@@ -11,7 +11,7 @@
    código crea (las fotos). Sin appsscript.json igual funciona: las fotos se quedan dentro de la hoja. */
 
 const COLS = {
-  clientes: 'Clientes', ventas: 'Ventas', cobros: 'Cobros', reglasVenta: 'Reglas de venta', permisosVenta: 'Permisos de venta',
+  clientes: 'Clientes', ventas: 'Ventas', cots: 'Cotizaciones', cobros: 'Cobros', reglasVenta: 'Reglas de venta', permisosVenta: 'Permisos de venta',
   provs: 'Proveedores', prods: 'Productos', pa: 'Stock por almacén', lotes: 'Lotes', movs: 'Movimientos',
   cps: 'Cambios de precio', compras: 'Compras', pagos: 'Pagos', ocs: 'Órdenes de compra',
   drafts: 'Registros sin terminar', cats: 'Líneas', categs: 'Categorías', marcas: 'Marcas', mej: 'Mejoras reportadas'
