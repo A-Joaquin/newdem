@@ -12,10 +12,11 @@ Las pruebas cargan los ejemplos **usando las pantallas del sistema**. Cada fase 
   node correr.js 3 2026-11-28 2
   node correr.js 4 2026-12-10 3
   node correr.js 5 2026-12-16 4
+  node correr.js 6 2027-01-08 5
   node nube-prueba.js
   ```
 
-  La fase 5 prueba Clientes y ventas al contado sobre el stock de la fase 4. La prueba de nube usa una hoja falsa en memoria y dos perfiles de Chrome. **El demo se entrega limpio** con `DEMO_DATOS=null`. No ejecutar `final`, que sobrescribe `datos-demo.js`.
+  La fase 5 prueba clientes, ventas al contado y a crédito, cobros y unificación de fichas sobre el stock de la fase 4. La fase 6 retoma su saldo el 8 de enero para comprobar la mora, el bloqueo al Vendedor y el cobro final. La prueba de nube usa una hoja falsa en memoria y dos perfiles de Chrome. **El demo se entrega limpio** con `DEMO_DATOS=null`. No ejecutar `final`, que sobrescribe `datos-demo.js`.
 
 ## Casos probados (85 comprobaciones, todas bien)
 

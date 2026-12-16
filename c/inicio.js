@@ -100,6 +100,7 @@ A.ciMes=t=>{S.ci.mes=t.dataset.k};
 V.inicio=()=>`<div class="ph"><div><h1>Productos y compras</h1><p class="sub">${esc(almN(S.alm))} · ${ROL[S.rol]} · ${fd(HOY)}</p></div><div class="acts"><button class="btn pri" data-a="nuevaCompra">Registrar compra</button><button class="btn" data-a="nuevoProd">Registrar producto</button></div></div>
   ${S.guiaOff?'':`<div class="guide"><p>¿Primera vez aquí? La guía te dice dónde está cada cosa. Quien ya conoce el sistema entra directo por el menú.</p><button class="btn sm pri" data-a="guia">Abrir la guía</button><button class="btn sm" data-a="guiaOff">No mostrar más</button></div>`}
   ${vInicio()}
+  ${porCobrar()}
   <div class="igrid">${porPagar()}${pendientes()}</div>
   ${indicadores()}`;
 
