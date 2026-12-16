@@ -23,8 +23,12 @@ const DM_VISTAS={
   ocs:[['tr[data-v="oc"][data-cid]','cid',id=>S.ocs.find(o=>o.id===+id)]],
   cxp:[['tr[data-a="cqSel"][data-id]','id',id=>PV(+id)]],
   cxpProv:[['tr[data-a="cdSel"][data-id]','id',id=>S.compras.find(c=>c.id===+id)]]};
-function dmMarcar(){(DM_VISTAS[S.view]||[]).forEach(([sel,k,f])=>document.querySelectorAll(sel).forEach(tr=>{
-  if(tr.querySelector('.dmc'))return;const r=f(tr.dataset[k]);if(!r||!r.demo)return;
-  const b=tr.querySelector('td b')||tr.cells[1]||tr.cells[0];if(b)b.insertAdjacentHTML('afterend',' <span class="dmc" title="Dato de ejemplo del demo: no es un dato real">demo</span>')}))}
+/* Solo la primera fila de cada registro (las demás son sus productos) y siempre dentro de una celda:
+   un span suelto en la fila se vuelve una columna extra. */
+function dmMarcar(){(DM_VISTAS[S.view]||[]).forEach(([sel,k,f])=>{const vistos=new Set();document.querySelectorAll(sel).forEach(tr=>{
+  const id=tr.dataset[k];if(vistos.has(id))return;vistos.add(id);
+  if(tr.querySelector('.dmc'))return;const r=f(id);if(!r||!r.demo)return;
+  const et=' <span class="dmc" title="Dato de ejemplo del demo: no es un dato real">demo</span>',b=tr.querySelector('td b'),td=tr.cells[1]||tr.cells[0];
+  if(b)b.insertAdjacentHTML('afterend',et);else if(td)td.insertAdjacentHTML('beforeend',et)})})}
 {const r0=render;render=function(){r0.apply(this,arguments);dmMarcar()}}
 rmRevisar();dmMarcar();
