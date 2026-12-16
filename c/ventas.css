@@ -1,11 +1,10 @@
 /* Punto de venta y clientes · controles y colores compartidos con compras */
 .v-pos,.v-productos,.v-cards,.v-cats,.v-cant,.v-cliente,.v-desc{display:grid;gap:10px;align-items:start}
-.v-pos{grid-template-columns:minmax(0,1.25fr) minmax(465px,1fr);gap:16px}
+.v-pos{grid-template-columns:minmax(0,1fr) minmax(600px,1.15fr);gap:16px}
 .v-cliente{grid-template-columns:minmax(0,2fr) auto 1fr minmax(0,1fr);align-items:end}
 .v-cliente .hint{align-self:center}
-.v-productos{grid-template-columns:minmax(112px,22%) minmax(0,1fr);margin-top:12px}
-.v-cats{gap:5px}
-.v-cats .btn{text-align:left;justify-content:flex-start;white-space:normal;overflow-wrap:anywhere}
+.v-cats{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
+.v-cats .btn{min-height:28px;padding:3px 10px;font-size:12.5px}
 .v-cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));align-items:stretch;margin-bottom:10px}
 .v-card{display:flex;flex-direction:column;gap:5px;align-items:flex-start;text-align:left;padding:12px;border:1px solid var(--marco);background:var(--card);border-radius:10px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer;overflow-wrap:anywhere}
 .v-card:hover{border-color:var(--water);background:var(--wbg)}
@@ -14,7 +13,6 @@
 .v-flex{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .v-flex>input,.v-flex>label,.v-flex>.hint{flex:1;min-width:90px}
 .v-flex>label>b{flex:1}
-.v-linea{display:grid;gap:8px;border-block-start:1px solid var(--line);padding:10px 0}
 .v-cant{grid-template-columns:1.2fr .7fr .85fr 1.35fr;gap:6px;align-items:end}
 .v-cant .f,.v-cliente .f,.v-cant input,.v-cant select,.v-desc{min-width:0}
 .v-cant :is(input,select){padding-inline:6px}
@@ -28,9 +26,8 @@
 .v-foto{max-width:100%}
 @media(max-width:1020px){
   .v-pos{grid-template-columns:minmax(0,1fr)}
-  .v-cats{display:flex;overflow-x:auto;padding-bottom:4px}
+  .v-cats{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
   .v-cats .btn{flex:none;white-space:nowrap}
-  .v-productos{grid-template-columns:minmax(0,1fr)}
   .v-cards{display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:5px}
   .v-card{flex:0 0 170px;scroll-snap-align:start}
 }
@@ -56,10 +53,9 @@
 }
 
 /* Cotizar y vender una cotización: tabla compacta, una fila por producto */
-@media(min-width:1021px){.v-pos.v-ancho{grid-template-columns:minmax(0,1fr) minmax(620px,1.4fr)}}
 .v-tab-w{overflow-x:auto}
 .v-tab{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
-.v-tab .c-u{width:88px}.v-tab .c-q{width:64px}.v-tab .c-p{width:76px}.v-tab .c-d{width:110px}.v-tab .c-t{width:78px}.v-tab .c-x{width:32px}
+.v-tab .c-u{width:78px}.v-tab .c-q{width:58px}.v-tab .c-p{width:70px}.v-tab .c-d{width:98px}.v-tab .c-t{width:74px}.v-tab .c-x{width:30px}
 .v-tab th{font-size:12px;font-weight:600;text-align:left;padding:4px 3px;border-bottom:1px solid var(--line)}
 .v-tab td{padding:5px 3px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
 .v-tab .r,.v-tab input.r{text-align:right}
@@ -130,4 +126,73 @@
   .tbl.vl-tabla tbody.cg td:is(.lq,.lc,.ld){display:none}
   .tbl.vl-tabla td .ch{white-space:normal}
   .vl-det .tbl,.vl-det .tbl tbody:not(.cg),.vl-det .tbl tfoot{display:block;width:100%}
+}
+
+/* Punto de venta · catálogo en tarjetas o filas */
+.v-seg{display:inline-flex;gap:0}
+.v-seg .btn{border-radius:0;margin-left:-1px}
+.v-seg .btn:first-child{border-radius:8px 0 0 8px;margin-left:0}
+.v-seg .btn:last-child{border-radius:0 8px 8px 0}
+.v-catalogo>.v-flex>.v-seg{flex:none}
+.v-card.ya,.v-lista tr.ya{border-color:var(--water);background:var(--wbg)}
+.v-ya{display:inline-block;font-size:11.5px;font-weight:600;color:var(--water)}
+.v-card .v-ya{margin-top:2px}
+.v-lista-w{overflow-x:auto;border:1px solid var(--marco);border-radius:10px;background:var(--card)}
+.v-lista{width:100%;border-collapse:collapse;font-size:13px}
+.v-lista th{font-size:11.5px;font-weight:600;text-align:left;padding:6px 8px;background:var(--soft);border-bottom:1px solid var(--line);white-space:nowrap}
+.v-lista td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.v-lista tbody tr{cursor:pointer}
+.v-lista tbody tr:hover{background:var(--wbg)}
+.v-lista td b{font-weight:600}
+.v-lista .r{text-align:right;white-space:nowrap}
+.v-lista .v-ya{display:block}
+.v-lista .v-cod{color:var(--mute);white-space:nowrap}
+.v-add{min-height:28px;padding:2px 10px;font-weight:700}
+.v-pag{margin-top:8px}
+
+/* Carrito compacto: una fila por producto */
+.v-tab td{padding:4px 3px;vertical-align:middle}
+.v-tab td:first-child{vertical-align:top;padding-top:5px}
+.v-pn{font-size:13px;font-weight:600;line-height:1.25}
+.v-sub{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-size:11.5px;color:var(--mute);line-height:1.3;margin-top:1px}
+.v-sub .ch{font-size:11px;padding:0 6px}
+.v-mas{border:0;background:none;padding:0;font:inherit;font-size:11.5px;color:var(--water);cursor:pointer}
+.v-mas:hover{text-decoration:underline}
+.v-u{display:inline-block;line-height:32px;padding-left:4px;color:var(--mute)}
+.v-tab input.v-nota{display:block;width:100%}
+
+/* Ficha de venta */
+.v-ficha{gap:10px}
+.v-fhead>div{display:flex;flex-direction:column;gap:1px}
+.v-fhead b{font-size:16px}
+.v-partes{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:8px}
+.v-parte{display:flex;flex-direction:column;gap:1px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft);font-size:12.5px;min-width:0;overflow-wrap:anywhere}
+.v-parte b{font-size:14px}
+.v-parte>span{color:var(--mute)}
+.v-et{display:flex;gap:8px;align-items:baseline;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+.v-et .v-mas{text-transform:none;letter-spacing:0;font-weight:500}
+.v-ptit{margin-top:2px}
+.v-filas{display:grid}
+.v-fr{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px;align-items:start;padding:6px 0;border-top:1px solid var(--line)}
+.v-fr>.v-et{padding-top:8px}
+.v-fv .chk{min-height:30px;margin:0}
+.v-fv{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-width:0}
+.v-fv>.g{flex:1 1 100%}
+.v-fv .f{min-width:0}
+.v-det{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.v-pagos .btn{min-height:30px}
+.v-tot{display:grid;gap:2px;justify-items:end;font-size:13px;border-top:1px solid var(--line);padding-top:8px}
+.v-tot>div{display:flex;gap:16px;min-width:240px;justify-content:space-between}
+.v-tot span{color:var(--mute)}
+.v-ficha .v-total{border-top:0;padding-top:0;justify-content:flex-end}
+.v-ficha .v-total>span{font-weight:600;color:var(--mute)}
+.v-confirma{display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft);font-size:13px}
+@media(max-width:1180px) and (min-width:1021px){.v-pos{grid-template-columns:minmax(0,1fr) minmax(540px,1.2fr)}.v-lista .v-ub{display:none}}
+@media(max-width:600px){
+  .v-partes{grid-template-columns:minmax(0,1fr)}
+  .v-fr{grid-template-columns:minmax(0,1fr);gap:4px}
+  .v-fr>.v-et{padding-top:0}
+  .v-lista .v-ub,.v-lista .v-cod{display:none}
+  .v-catalogo>.v-flex>.v-seg{order:3}
+  .v-tot>div{min-width:0;width:100%}
 }

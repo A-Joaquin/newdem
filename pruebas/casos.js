@@ -844,4 +844,22 @@ FASES[6]=async()=>{
     ver(pagos.n==='cobros'&&pagos.F.length===recibos.length&&filas().length===recibos.length&&recibos.every(p=>pagos.F.some(f=>f[0]===p.num&&f.includes(p.estado))),'recibos vigentes y anulados del cliente');
     await pestañaVentas('Cuentas');
   });
+  await caso('V32','Catálogo en filas, ficha de venta y forma de pago elegida',async()=>{
+    const tubo='Tubo PVC 1/2" × 6 m';
+    await menu('Ventas','Nueva venta');await clic('Restablecer');
+    await clic('Filas');ver(!!capa().querySelector('.v-lista')&&localStorage.getItem('mr.vCat')==='filas','el catálogo cambia a filas y se recuerda');
+    await clic(tubo);await clic(tubo);
+    ver(S.vf.lines.length===1&&num(S.vf.lines[0].q)===2,'tocar dos veces el mismo producto suma la cantidad');
+    ver(/En carrito · 2/.test(fila(tubo).innerText),'el catálogo marca lo que ya está en el carrito');
+    await clic('Tarjetas');ver(!!capa().querySelector('.v-cards')&&localStorage.getItem('mr.vCat')==='tarjetas','vuelve a tarjetas');
+    const c=S.clientes.find(x=>x.n===nombre);await elegir('Cliente',nombre);
+    const ficha=()=>capa().querySelector('.v-ficha').innerText;
+    ver(ficha().includes(nombre)&&ficha().includes('Cód. '+c.id)&&ficha().includes(vNombre(S.vf.vendedor)),'la ficha muestra cliente, código y vendedor');
+    await clic('+ nota');await escribir('Nota del ítem','Con codos');ver(S.vf.lines[0].nota==='Con codos','la nota del ítem se abre a pedido');
+    await clic('QR');await clic('Realizar venta');
+    ver(num(campo('QR').value)===vCalcular(S.vf).total&&!num(campo('Efectivo').value)&&capa().innerText.includes(nombre),'la ventana de pago trae QR y confirma el cliente');
+    await clic('Volver');await clic('Crédito');ver(/Vence|Para dar crédito/.test(ficha()),'la ficha avisa el vencimiento del crédito');
+    await clic('Realizar venta');ver(capa().querySelector('[data-b$=".credito"]')?.checked,'la ventana de pago abre a crédito');
+    await clic('Volver');await clic('Efectivo');await clic('Restablecer');
+  });
 };
