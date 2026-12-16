@@ -633,24 +633,12 @@ function vInicio(){
 }
 
 /* M.pdf aporta zoom, impresión, descarga y el envío manual por WhatsApp. */
-const vTablaDoc=v=>`<table class="pd-tb pd-c"><thead><tr><th>CÓDIGO</th><th>PRODUCTO</th><th>MARCA</th><th>UNIDAD</th><th>CANT.</th><th>P.U.</th><th>DESC.</th><th>TOTAL</th></tr></thead>
-    <tbody>${v.lines.map(l=>`<tr><td>${l.cod}</td><td>${esc(l.n)}${l.nota?'<br>'+esc(l.nota):''}</td><td>${esc(l.marca)}</td><td>${esc(l.unidad)}</td><td>${fq(l.q)}</td><td>${fm(l.pu)}</td><td>${fm(l.dl)}</td><td>${fm(l.sub)}</td></tr>`).join('')}</tbody>
-    <tfoot>${[['Subtotal',v.sub],['Descuento general',-v.dg],['Recargo con factura '+fq(v.tasa)+' %',v.recargo],['TOTAL Bs',v.total]].filter(([,n])=>n).map(([t,n])=>`<tr><td colspan="7">${t}</td><td>${fm(n)}</td></tr>`).join('')}</tfoot></table>`;
 function docVenta(m){
   const v=vRegistro(m.id),an=v?.estado==='ANULADA';
   if(m.met||m.preview)return {title:m.preview?'Comprobante':'Comprobante '+vMetodos[m.met]+' · '+v.num,html:`<article class="pdf"><img class="v-foto" src="${esc(m.preview?getp(m.preview):v.pagos[m.met]?.foto)}" alt="Comprobante"></article>`};
-  const titulo=m.entrega?'NOTA DE ENTREGA':'NOTA DE VENTA',title=titulo+' '+v.num;
-  const html=`<article class="pdf">${an?'<div class="pd-stamp">ANULADA</div>':''}
-    ${pdfHd(esc(almN(v.alm)),`<b class="pd-t">${titulo}</b><span>${v.num}</span><span>${fd(v.fecha)} ${v.hora}</span><span>Vendedor · ${esc(vNombre(v.vendedor))}</span>`)}
-    <p class="pd-pv"><b>Cliente</b> ${esc(v.nombre)} ${v.cel?' · Cel. '+esc(v.cel):''}
-    ${v.factura?`<br>${esc(v.razon)} · NIT/CI ${esc(v.nit)} · Factura ${esc(v.nf)||'pendiente de número'}`:''}</p>
-    ${vTablaDoc(v)}
-    <p class="pd-son"><b>Son:</b> ${esc(letrasBs(v.total))}</p><p>${esc(vPagoTexto(v))}${v.cambio?' · Cambio Bs '+fm(v.cambio):''}</p>
-    ${v.entrega&&!an?`<p>Entrega pendiente · ${fd(v.entrega)}</p>`:''}
-    ${(v.devols||[]).map(d=>`<p>${d.num} · ${fd(d.fecha)} · ${esc(devTexto(d))}</p>`).join('')}
-    <p>${esc(v.obs)}</p>${an?`<p class="pd-an">ANULADA · ${esc(v.motivo)}</p>`:''}
-    <div class="pd-firmas"><span>Entregué conforme</span><span>Recibí conforme</span></div></article>`;
+  const d=docModelo(m.entrega?'entrega':'venta',{...m,registro:v}),title=d.titulo+' '+d.num;
+  const boton=vBoton('vFormato',m.entrega?'Nota de venta':'Nota de entrega');
   const txt=[title+' · Mundo Riego',fd(v.fecha),v.nombre,...v.lines.map(l=>`${fq(l.q)} ${l.unidad} · ${l.n} · Bs ${fm(l.sub)}`),
     'Descuento Bs '+fm(v.dg)+' · Recargo Bs '+fm(v.recargo),'Total Bs '+fm(v.total),v.credito?vPagoTexto(v):'',v.obs].filter(Boolean).join('\n');
-  return {title,html,txt,cel:v.cel,wa:!an,opts:vBoton('vFormato',m.entrega?'Nota de venta':'Nota de entrega')};
+  return {title,txt,cel:v.cel,wa:!an,...docPresentar(d,boton)};
 }
