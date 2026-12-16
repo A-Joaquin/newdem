@@ -158,7 +158,7 @@ A.recOpen=t=>{const n=t.dataset.n;if(n)S.modals.push({type:'pdf',k:'rec',n})};
 A.ectaOpen=t=>{const pid=+t.dataset.id;if(pid)S.modals.push({type:'pdf',k:'ecta',pid,fil:'CON',det:false})};
 A.infgOpen=()=>{S.modals.push({type:'pdf',k:'infg',det:false})};
 A.cmpPdf=t=>{const cid=+t.dataset.id;if(cid)S.modals.push({type:'pdf',k:'cmp',cid})};
-const docDe=m=>({rec:docRec,ecta:docEcta,infg:docInfg,cmp:docCmp,cv:docCv})[m.k](m);
+const docDe=m=>({rec:docRec,ecta:docEcta,infg:docInfg,cmp:docCmp,cv:docCv,venta:docVenta})[m.k](m);
 const ZS=[.5,.6,.75,.9,1,1.1,1.25,1.5];
 const zDe=m=>m.z||(innerWidth<900?Math.max(.38,Math.floor((innerWidth-40)/880*100)/100):1);
 const IC={wa:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 21 3l-7 18-3-7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',

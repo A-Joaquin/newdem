@@ -13,7 +13,7 @@
 MP.CHEQUE='Cheque';
 ORIG.VENTA='Venta';
 const getp=p=>p.split('.').reduce((o,k)=>o?.[k],S);
-const fotoIn=(path,val,lbl='Tomar foto')=>`<div class="cx-foto">${val?`<button type="button" class="cx-fimg" data-a="fotoVer" data-p="${path}" aria-label="Ver la foto"><img src="${val}" alt=""></button>`:''}<label class="btn sm cx-fbtn"><input type="file" accept="image/*" capture="environment" data-foto="${path}">${val?'Cambiar foto':'📷 '+lbl}</label>${val?`<button type="button" class="link" data-a="fotoDel" data-p="${path}">Quitar</button>`:''}</div>`;
+const fotoIn=(path,val,lbl='Tomar foto',ver='fotoVer')=>`<div class="cx-foto">${val?`<button type="button" class="cx-fimg" data-a="${ver}" data-p="${path}" aria-label="Ver la foto"><img src="${val}" alt=""></button>`:''}<label class="btn sm cx-fbtn"><input type="file" accept="image/*" capture="environment" data-foto="${path}">${val?'Cambiar foto':'📷 '+lbl}</label>${val?`<button type="button" class="link" data-a="fotoDel" data-p="${path}">Quitar</button>`:''}</div>`;
 const fotoMini=fp=>fp?` <button type="button" class="cx-fm" data-a="fotoVer" data-p="${fp}" title="Ver la foto del comprobante" aria-label="Ver la foto del comprobante">📷</button>`:'';
 const fotoCompra=p=>{const x=p.match(/^compras\.(\d+)\.foto$/);return x?S.compras[+x[1]]:null};
 function fotoSet(p,v){setp(p,v);if(p.startsWith('cf.')&&S.cf)S.cf.dirty=true;const c=fotoCompra(p);if(c)logC(c,v?'Se agregó la foto del documento':'Se quitó la foto del documento');render();if(v)toast('Foto guardada.')}
@@ -64,7 +64,7 @@ const ivaKv=t=>{const v=ivaDe(t);return `<span>Crédito fiscal IVA 13 % <i class
     F.forEach((f,j)=>{const q=j===n-1?left:Math.min(left,Math.max(1,Math.round(tot/n*(.6+rnd()*.8))));if(q<=0)return;left-=q;salida(p,al,q,pa.prom,{fecha:f,tipo:'VENTA',doc:'V-'+pad(++nv)})})})}}
 
 /* #16 pedido sugerido: lo que salió en 30/60 días (o el mínimo, si es mayor) menos lo que hay; arma la orden de compra */
-const salioDe=(pid,alm,dias)=>{const d0=addD(HOY,-dias);return r2(S.movs.filter(m=>m.pid===pid&&m.alm==alm&&m.tipo==='VENTA'&&m.fecha>d0).reduce((a,m)=>a-m.q,0))};
+const salioDe=(pid,alm,dias)=>{const d0=addD(HOY,-dias);return r2(S.movs.filter(m=>m.pid===pid&&m.alm==alm&&['VENTA','ANU_VENTA','EDIT_VENTA'].includes(m.tipo)&&m.fecha>d0).reduce((a,m)=>a-m.q,0))};
 const provDeProd=pid=>S.compras.filter(c=>c.estado==='VIGENTE'&&c.lines.some(l=>l.pid===pid)).sort((a,b)=>a.fecha<b.fecha?1:-1)[0]?.prov;
 function sugeridos(m){return S.prods.filter(p=>p.tipo==='PRODUCTO'&&p.activo).map(p=>({p,pv:provDeProd(p.id)})).filter(x=>!m.prov||String(x.pv)===String(m.prov)).map(x=>{const pa=PA(x.p.id),st=pa?.stock||0,sal=salioDe(x.p.id,S.alm,+m.dias),min=pa?.min||0;
   return{...x,pa,st,sal,min,sug:Math.max(0,Math.ceil(Math.max(sal,min)-st))}}).filter(x=>x.sal>0||x.sug>0).sort((a,b)=>b.sug-a.sug||b.sal-a.sal)}

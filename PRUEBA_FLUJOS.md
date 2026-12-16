@@ -1,20 +1,21 @@
-# Demo · prueba de flujos de Inventario y Compras
+# Demo · prueba de flujos de Inventario, Compras y Ventas
 
-Esta es la copia de la opción C que van a probar el dueño y los trabajadores. Empieza con pocos datos de ejemplo, uno o dos por cada caso. Todos esos datos se cargaron **usando la pantalla del sistema**: un programa hizo los clics y escribió en los campos como lo haría una persona, sin meter datos por código.
+Las pruebas cargan los ejemplos **usando las pantallas del sistema**. Cada fase usa el resultado de la anterior guardado en `pruebas/resultados/`.
 
-- **Abrir el demo:** `index.html`. El botón «Reiniciar datos» vuelve a estos datos de ejemplo.
-- **Fechas:** los datos se corren solos para que «hoy» sea siempre el día en que se abre el demo.
-- **Volver a cargarlo todo** (desde `pruebas/`):
+- El demo se abre con `index.html`. La página de prueba se genera aparte en `pruebas/app.html` y usa el día indicado en cada comando.
+- **Probar los flujos** desde `pruebas/` con Chrome y sin conectarse a Sheets:
 
   ```
+  node armar.js
   node correr.js 1 2026-10-20 -
   node correr.js 2 2026-11-12 1
   node correr.js 3 2026-11-28 2
   node correr.js 4 2026-12-10 3
-  node correr.js final 4
+  node correr.js 5 2026-12-16 4
+  node nube-prueba.js
   ```
 
-  El último comando escribe `datos-demo.js`. **Desde el 14-dic el demo se entrega limpio** (`datos-demo.js` con `DEMO_DATOS=null` y la hoja vaciada con `sheets/Limpiar.gs`): no correr `final` mientras sea así, porque vuelve a poner los datos de ejemplo.
+  La fase 5 prueba Clientes y ventas al contado sobre el stock de la fase 4. La prueba de nube usa una hoja falsa en memoria y dos perfiles de Chrome. **El demo se entrega limpio** con `DEMO_DATOS=null`. No ejecutar `final`, que sobrescribe `datos-demo.js`.
 
 ## Casos probados (85 comprobaciones, todas bien)
 

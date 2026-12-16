@@ -9,7 +9,7 @@
      que registran a la vez nunca usan el mismo id. Los números de documento (C-0001, R-0001…) se juntan con los de
      Sheets en cada vuelta; si dos equipos confirman en el mismo instante podrían repetir un número.
    - Stock: si llegan movimientos de otro equipo, el stock y el costo promedio se vuelven a sacar de los movimientos. */
-const NB_COLS=['provs','prods','pa','lotes','movs','cps','compras','pagos','ocs','drafts','cats','categs','marcas','mej'];
+const NB_COLS=['provs','prods','pa','lotes','movs','cps','compras','pagos','ocs','drafts','cats','categs','marcas','mej','clientes','ventas','reglasVenta','permisosVenta'];
 const NB_SH=['id','mov'];                       /* contadores repartidos por equipo */
 const NUBE={on:typeof CONFIG==='object'&&!!CONFIG.SHEETS_URL,listo:false,baj:false,ult:{},desde:0,dev:0,estado:'',hora:'',err:'',sub:false,t:null,porRender:false};
 const nbClave=(col,r,k)=>col==='pa'?k:col==='lotes'?[r.pid,r.alm,r.num,r.doc].join('|'):col==='drafts'?String(r._did):String(r.id);
@@ -17,6 +17,10 @@ const nbLista=col=>col==='pa'?Object.entries(S.pa||{}):(S[col]||[]).map(r=>[nbCl
 const nbReg=(col,k)=>col==='pa'?S.pa[k]:(S[col]||[]).find(r=>nbClave(col,r)===k);
 const nbNom=id=>P(+id)?.n||('producto '+id);
 const NB_RES={
+  clientes:r=>r.n,
+  ventas:r=>`${r.num} · ${r.fecha} · ${r.nombre} · Bs ${r.total} · ${r.estado}`,
+  reglasVenta:r=>`Factura +${r.tasa} %`,
+  permisosVenta:r=>`${r.fecha} · ${r.estado}`,
   provs:r=>r.n,prods:r=>`${r.cod} · ${r.n}${r.activo===false?' · inactivo':''}`,
   pa:(r,k)=>{const [pid,alm]=k.split('-');return `${nbNom(pid)} · ${almN(+alm)} · stock ${r.stock} · precio ${r.precio}`},
   lotes:r=>`${nbNom(r.pid)} · lote ${r.num} · vence ${r.venc} · quedan ${r.disp}`,

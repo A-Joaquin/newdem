@@ -3,6 +3,7 @@
    agrega los eventos del menú y vuelve a pintar. */
 
 const CI={ /* íconos de línea de la barra */
+  ven:'<path d="M2 3h3l3 13h11l3-10H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/>',
   inicio:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
   inv:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   com:'<path d="M1 4h13v12H1z"/><path d="M14 8h4l3 4v4h-7"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="17.5" cy="18.5" r="2"/>',
@@ -13,6 +14,7 @@ const cIco=k=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentCo
 const CNAV=[['inicio','Inicio'],
   ['inv','Inventario',[['productos','Productos'],['prod','Nuevo producto',1],['categs','Categorías'],['inventario:lm','Líneas y marcas'],'-',['inventario:stock','Stock'],['inventario:movs','Movimientos'],['inventario:lotes','Lotes']]],
   ['com','Compras',[['compras','Compras'],['compra','Nueva compra',1],['ocs','Órdenes de compra'],['oc','Nueva orden de compra',1],['cxp','Cuentas por pagar'],['provs','Proveedores']]]];
+CNAV.push(['ven','Ventas',[['venta','Punto de venta'],['ventas','Ventas'],['clientes','Clientes']]]);
 /* demo: «Mejoras reportadas» salió del menú; se abre con la ruta escondida (extras-demo.js) */
 
 navHTML=()=>{
@@ -20,8 +22,9 @@ navHTML=()=>{
   const bd=(n,t)=>n?`<span class="bd" title="${t}">${n}</span>`:'';
   const bdSub=x=>x==='compras'?bd(bs,'compras en preparación'):x==='prod'?bd(dr,'registros sin terminar'):'';
   return CNAV.map(([k,t,sub])=>{
+    if(S.rol==='VENDEDOR'&&k!=='ven'||S.rol==='ALMACENERO'&&k==='ven')return '';
     if(!sub){const on=navOn(k);return `<a href="#" id="mb-${k}" class="mi${on?' on':''}"${on?' aria-current="page"':''} data-a="mGo" data-v="${k}">${cIco(k)}<span>${t}</span>${k==='mejoras'?bd(mj,'sin revisar'):''}</a>`}
-    const open=S.mopen===k,on=sub.some(x=>x!=='-'&&navOn(x[0])),n=k==='inv'?bd(dr,'registros sin terminar'):bd(bs,'compras en preparación');
+    const open=S.mopen===k,on=sub.some(x=>x!=='-'&&navOn(x[0])),n=k==='inv'?bd(dr,'registros sin terminar'):k==='com'?bd(bs,'compras en preparación'):'';
     return `<div class="dd"><button type="button" id="mb-${k}" class="mi${on?' on':''}${open?' open':''}" data-a="mTog" data-k="${k}" aria-haspopup="true" aria-expanded="${open}">${cIco(k)}<span>${t}</span>${n}<span class="car" aria-hidden="true">▾</span></button>${open?`<div class="dmenu" aria-label="${t}">${sub.map(x=>x==='-'?'<hr>':`<a href="#" class="${x[2]?'nw':''}${navOn(x[0])?' on':''}"${navOn(x[0])?' aria-current="page"':''} data-a="mGo" data-v="${x[0]}">${x[2]?'<span class="pl" aria-hidden="true">+</span>':''}<span>${x[1]}</span>${bdSub(x[0])}</a>`).join('')}</div>`:''}</div>`}).join('')};
 
 S.mopen=null;

@@ -12,7 +12,7 @@ function toast(msg){S.toast=msg;clearTimeout(tt);tt=setTimeout(()=>{S.toast=null
 /* ---------- pintar ---------- */
 function barra(){
   const pend=S.cps.filter(x=>x.estado==='PENDIENTE'&&x.alm===S.alm).length;
-  return `<label>Almacén <select data-b="alm" data-on="alm">${opts(S.alms.map(a=>[a.id,a.n]),S.alm)}</select></label><label>Usuario <select data-b="rol">${opts(Object.entries(ROL),S.rol)}</select></label>${pend?`<span class="ch wait">${pend} bajada${pend===1?'':'s'} de precio espera${pend===1?'':'n'} al dueño</span>`:''}<span class="grow"></span><button class="btn sm mjb" data-a="mej" title="Cuéntanos qué te costó o qué cambiarías en esta pantalla">${MJI} Reportar mejora</button><button class="btn sm" data-a="guia" aria-expanded="${S.guia}">Guía para principiantes</button>`;
+  return `<label>Almacén <select data-b="alm" data-on="alm">${opts(S.alms.map(a=>[a.id,a.n]),S.alm)}</select></label><label>Usuario <select data-b="rol" data-on="rol">${opts(Object.entries(ROL),S.rol)}</select></label>${vSelector()}${pend?`<span class="ch wait">${pend} bajada${pend===1?'':'s'} de precio espera${pend===1?'':'n'} al dueño</span>`:''}<span class="grow"></span><button class="btn sm mjb" data-a="mej" title="Cuéntanos qué te costó o qué cambiarías en esta pantalla">${MJI} Reportar mejora</button><button class="btn sm" data-a="guia" aria-expanded="${S.guia}">Guía para principiantes</button>`;
 }
 ON.alm=t=>{S.alm=+S.alm;const busy=(['prod','rev'].includes(S.view)&&S.pf?.dirty)||(['lleg','rev'].includes(S.view)&&S.lg?.dirty);if(busy){toast('Termina o descarta este registro antes de cambiar de almacén.');S.alm=S._alm||S.alm;return}if(S.view==='prod'&&S.pf?.id)S.pf=loadPf(S.pf.id)};
 function render(){

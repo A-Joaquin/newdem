@@ -20,6 +20,7 @@ function limpiarTodo() {
   lock.waitLock(30000);
   try {
     const ss = SpreadsheetApp.getActive(), hechos = [];
+    // COLS de Codigo.gs incluye clientes, ventas, reglasVenta y permisosVenta.
     Object.keys(COLS).forEach(col => {
       if (col === 'mej') return;
       const sh = ss.getSheetByName(COLS[col]);
