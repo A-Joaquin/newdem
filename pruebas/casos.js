@@ -743,7 +743,7 @@ FASES[5]=async()=>{
     await escribir('Banco · QR','BNB');await escribir('N.º comprobante QR','Q456');await clic('Confirmar cobro');
     const p=S.cobros.at(-1);
     ver(p.reparto.length===2&&p.pagos.QR.banco==='BNB'&&venta(primera).saldo===0&&venta(segunda).saldo===90,'reparte 60 y 20 en orden');
-    await clic('Cerrar');await pestañaVentas('Cobros');await clic('Rango');await escribir('Desde','2026-10-01');await escribir('Hasta','2026-12-31');
+    await clic('Cerrar');await pestañaVentas('Cobros');await elegir('Fechas','Intervalo');await escribir('Desde','2026-10-01');await escribir('Hasta','2026-12-31');
     ver(!!fila(p.num)&&capa().innerText.includes('Efectivo Bs '+fm(90)),'más de 31 días y total por método');
     await accionVentas(p.num,'Anular');await clic('Confirmar anulación');
     ver(p.estado==='VIGENTE'&&/Escribe el motivo/.test(capa().innerText),'motivo obligatorio');
@@ -916,7 +916,7 @@ FASES[6]=async()=>{
     await pestañaVentas('Vigentes');
   });
   await caso('V29','Conversión del dueño por rango y vendedor',async()=>{
-    await clic('Rango');await escribir('Desde','2026-12-01');await escribir('Hasta','2026-12-31');
+    await elegir('Fechas','Intervalo');await escribir('Desde','2026-12-01');await escribir('Hasta','2026-12-31');
     const h=capa().innerText;
     ver(h.includes('2 de 4')&&h.includes('50 %')&&h.includes('Cotizado Bs '+fm(1300))&&h.includes('Vendido Bs '+fm(150)),'dos convertidas, una perdida y una vencida, con devoluciones descontadas');
     await elegir('Vendedor',vNombre(S.cots[0].vendedor));
@@ -927,7 +927,7 @@ FASES[6]=async()=>{
   const filas=()=>[...capa().querySelectorAll('.vl-tabla tbody.cg')];
   const excel=async boton=>{let r;const o=window.vCsv;window.vCsv=(n,H,F)=>{r={n,H,F}};try{await clic(boton)}finally{window.vCsv=o}return r};
   await caso('V30','Cotización vencida: se renueva antes de vender',async()=>{
-    await escribir('Desde','');await escribir('Hasta','');await elegir('Vendedor','Todos');await pestañaVentas('Vencidas');
+    await elegir('Fechas','Todas las fechas');await elegir('Vendedor','Todos');await pestañaVentas('Vencidas');
     const c=S.cots.find(x=>x.ref==='Pendiente de enero');
     await marcarFila(c.num);
     const lineas=fila(c.num).closest('tbody').querySelectorAll('.ln');
@@ -1001,7 +1001,7 @@ FASES[6]=async()=>{
     ver(Math.round(th().getBoundingClientRect().width-w0)===80&&!th().querySelector('.anch-h')&&/ajustado/.test(capa().innerText),'el ancho se conserva al volver y sin manijas');
     await clic('Ancho de columnas');await clic('Restablecer');await clic('Listo');
     ver(!tabla().classList.contains('anch-fijo')&&!Object.keys(anchLeer()).some(k=>k.startsWith('compras|')),'restablecer vuelve a los anchos automáticos');
-    await menu('Ventas','Ventas');await clic('Todo');const caja=()=>capa().querySelector('.vl-scroll');caja().scrollTop=150;caja().scrollLeft=120;const y=caja().scrollTop,x=caja().scrollLeft;
+    await menu('Ventas','Ventas');await elegir('Fechas','Todas las fechas');const caja=()=>capa().querySelector('.vl-scroll');caja().scrollTop=150;caja().scrollLeft=120;const y=caja().scrollTop,x=caja().scrollLeft;
     await clic('Ancho de columnas');const y1=caja().scrollTop,x1=caja().scrollLeft;await clic('Listo');
     ver(y>0&&y1===y&&x1===x&&caja().scrollTop===y&&caja().scrollLeft===x,'al editar y terminar se queda en la misma fila',[y,x,y1,x1,caja().scrollTop,caja().scrollLeft].join(' '));
   });

@@ -6,7 +6,7 @@
 function selHint(){
   document.querySelectorAll('#view .selh').forEach(e=>e.remove());
   if(document.querySelector('#view table :is(input[type=checkbox],input[type=radio]):checked'))return;
-  const m=(document.querySelector('#view .sub')?.textContent||'').match(/Marca (una?) ([a-záéíóúñ]+)/i);
+  const dm=document.querySelector('#view [data-marca]')?.dataset.marca,m=dm?dm.match(/(una?) (.+)/):(document.querySelector('#view .sub')?.textContent||'').match(/Marca (una?) ([a-záéíóúñ]+)/i);
   for(const tb of document.querySelectorAll('#view>.tbar')){
     const off=[...tb.querySelectorAll(':scope>.btn:disabled')];if(!off.length)continue;
     const s=document.createElement('span');s.className='selh';

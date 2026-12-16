@@ -67,7 +67,7 @@ A.vRegGuardar=()=>{
 /* Listas de Ventas. La selección pertenece a la lista y caduca si la fila desaparece. */
 const vlBase=()=>({tab:'vigentes',q:'',per:'TODO',dia:HOY,mes:HOY.slice(0,7),desde:'',hasta:'',det:'1',sel:''});
 const vlBot=(a,t,id,ok=id,cls='')=>`<button class="btn ${cls}" data-a="${a}" data-id="${id??''}"${ok?'':' disabled'}>${t}</button>`;
-const vlTitulo=(t,marca,excel)=>`<div class="ph"><div><h1>${t}</h1><p class="sub">Marca ${marca} para usar los botones de arriba.</p></div>
+const vlTitulo=(t,marca,excel)=>`<div class="ph" data-marca="${marca}"><div><h1>${t}</h1></div>
   <div class="acts">${vBoton(excel,'Descargar Excel')}${excel==='crExcel'?vBoton('crInforme','Informe de deudores'):''}</div></div>`;
 const vlTabs=(p,g,tabs)=>`<div class="tabs">${tabs.map(([k,n,c])=>`<button class="${g.tab===k?'on':''}" data-a="vlTab" data-p="${p}" data-v="${k}">${n}${c==null?'':' ('+c+')'}</button>`).join('')}</div>`;
 A.vlTab=t=>{
@@ -92,7 +92,6 @@ function vlElegida(g,L){
   return x;
 }
 A.vlSet=t=>setp(t.dataset.p,t.dataset.v);
-ON.vlDia=t=>S[t.dataset.b.split('.')[0]].per='DIA';
 const vlBuscar=(p,g,txt,detalle=false)=>`<span class="grow"></span>${detalle?`<span class="cldet">${seg('vlSet',p+'.det',[['1','Con productos'],['0','Resumido']],g.det)}</span>`:''}
   ${vCampo(p+'.q',g.q,`type="search" placeholder="${txt}" aria-label="${txt}"`)}`;
 const vlSelect=(p,k,g,t,op,todos)=>`<select data-b="${p}.${k}" aria-label="${t}">${opts(op,g[k],todos)}</select>`;
@@ -101,13 +100,17 @@ const vlPersonas=(p,g,L,k='vendedor')=>vlSelect(p,k,g,k==='vendedor'?'Vendedor':
   [...new Set(L.map(x=>x[k]).filter(Boolean))].map(u=>[u,vNombre(u)]),k==='vendedor'?'Todos los vendedores':'Todos los usuarios');
 const vlAlm=(p,g)=>vlSelect(p,'alm',g,'Almacén',S.alms.map(a=>[a.id,a.n]),'Todos los almacenes');
 const vlCliente=(p,g)=>vlSelect(p,'cliente',g,'Cliente',S.clientes.map(c=>[c.id,c.n+' · '+c.id]),'Todos los clientes');
+/* Fechas como en Compras: una sola lista (CL_PER de c/compras.js); «Elegir mes», «Un día» e «Intervalo» muestran su campo al lado. */
 function vlPeriodo(p,g){
-  const fecha=(k,t)=>`<label class="cld${k==='dia'&&g.per==='DIA'?' on':''}">${t}${vCampo(p+'.'+k,g[k],
-    `aria-label="${t}" type="${k==='mes'?'month':'date'}"${k==='dia'?' data-on="vlDia"':''}`)}</label>`;
-  return seg('vlSet',p+'.per',[['HOY','Hoy'],['SEM','7 días'],['MES','Este mes'],['MESA','Mes pasado'],['TODO','Todo'],['RANGO','Rango'],['OTRO','Mes']],g.per)
-    +fecha('dia','Día')+(g.per==='RANGO'?fecha('desde','Desde')+fecha('hasta','Hasta'):g.per==='OTRO'?fecha('mes','Mes'):'')
-    +(g.per==='RANGO'&&g.hasta&&g.desde>g.hasta?vError('Revisa el rango de fechas.'):'');
+  const f=(k,t,tipo='date')=>vCampo(p+'.'+k,g[k],`id="${p}-${k}" type="${tipo}" max="${tipo==='month'?HOY.slice(0,7):HOY}" aria-label="${t}"`);
+  return `<select class="cl-per" data-b="${p}.per" data-on="vlPer" aria-label="Fechas">${opts(CL_PER,g.per)}</select>`
+    +(g.per==='DIA'?`<label class="cld on">${f('dia','Día')}</label>`:'')
+    +(g.per==='MESX'?`<label class="cld on">${f('mes','Mes','month')}</label>`:'')
+    +(g.per==='RANGO'?`<label class="cld on"><span>Del</span>${f('desde','Desde')}<span>al</span>${f('hasta','Hasta')}</label>`:'');
 }
+ON.vlPer=t=>{const p=t.dataset.b.split('.')[0],g=S[p];g.dia||=HOY;g.mes||=HOY.slice(0,7);g.desde||=HOY.slice(0,8)+'01';g.hasta||=HOY;
+  const k={DIA:'dia',MESX:'mes',RANGO:'desde'}[g.per];
+  if(k){S.focus='#'+p+'-'+k;setTimeout(()=>{try{document.getElementById(p+'-'+k)?.showPicker()}catch(e){}},0)}};
 function vlFecha(g,d){
   switch(g.per){
     case 'HOY':return d===HOY;
@@ -115,8 +118,8 @@ function vlFecha(g,d){
     case 'MES':return d.startsWith(HOY.slice(0,7));
     case 'MESA':return d.startsWith(mesAdd(HOY.slice(0,7),-1));
     case 'DIA':return d===g.dia;
-    case 'OTRO':return !!g.mes&&d.startsWith(g.mes);
-    case 'RANGO':return (!g.desde||d>=g.desde)&&(!g.hasta||d<=g.hasta);
+    case 'MESX':case 'OTRO':return !!g.mes&&d.startsWith(g.mes);
+    case 'RANGO':return d>=clDesde(g)&&d<=clHasta(g);
     default:return true;
   }
 }

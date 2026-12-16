@@ -22,9 +22,9 @@ const clCorr=c=>{const h=c.hist[c.hist.length-1];return `Última: ${fd(h.fecha)}
 const clFecha=c=>c.estado==='BORRADOR'?(c.fecha||c.act||HOY):c.fecha;
 
 V.compras=()=>{
-  const g=S.cl||(S.cl={per:'TODO',dia:HOY,desde:HOY.slice(0,8)+'01',hasta:HOY,q:'',prov:'',pago:'',tc:'',det:'1',pg:1}),tab=S.ctab||'reg',dueno=S.rol==='DUENO';
+  const g=S.cl||(S.cl={per:'TODO',dia:HOY,mes:HOY.slice(0,7),desde:HOY.slice(0,8)+'01',hasta:HOY,q:'',prov:'',pago:'',tc:'',det:'1',pg:1}),tab=S.ctab||'reg',dueno=S.rol==='DUENO';
   const est={reg:'VIGENTE',prep:'BORRADOR',anu:'ANULADA'}[tab],q=norm(g.q),mes=HOY.slice(0,7);
-  const enPer=f=>g.per==='TODO'||(g.per==='HOY'?f===HOY:g.per==='SEM'?f>=addD(HOY,-6)&&f<=HOY:g.per==='MES'?f.slice(0,7)===mes:g.per==='MESA'?f.slice(0,7)===mesAdd(mes,-1):g.per==='RANGO'?f>=clDesde(g)&&f<=clHasta(g):f===g.dia);
+  const enPer=f=>g.per==='TODO'||(g.per==='HOY'?f===HOY:g.per==='SEM'?f>=addD(HOY,-6)&&f<=HOY:g.per==='MES'?f.slice(0,7)===mes:g.per==='MESA'?f.slice(0,7)===mesAdd(mes,-1):g.per==='MESX'?f.slice(0,7)===(g.mes||mes):g.per==='RANGO'?f>=clDesde(g)&&f<=clHasta(g):f===g.dia);
   const compras=S.compras.filter(c=>!esSaldoAnt(c));
   const L=compras.filter(c=>c.estado===est&&enPer(clFecha(c))
     &&(!g.prov||String(c.prov)===g.prov)&&(!g.tc||c.tc===g.tc)
@@ -43,6 +43,7 @@ V.compras=()=>{
     <span class="grow"></span><span class="cldet">${seg('clSet','cl.det',[['1','Con productos'],['0','Resumido']],g.det)}</span><input type="search" id="cl-q" data-b="cl.q" data-on="cl1" value="${esc(g.q)}" placeholder="Buscar proveedor, documento o producto…" aria-label="Buscar compras"></div>
   <div class="bar clf"><select class="cl-per" data-b="cl.per" data-on="clPer" aria-label="Fechas">${opts(CL_PER,g.per)}</select>
     ${g.per==='DIA'?`<label class="cld on"><input type="date" id="cl-dia" data-b="cl.dia" data-on="cl1" value="${g.dia}" max="${HOY}" aria-label="Día"></label>`:''}
+    ${g.per==='MESX'?`<label class="cld on"><input type="month" id="cl-mes" data-b="cl.mes" data-on="cl1" value="${g.mes}" max="${HOY.slice(0,7)}" aria-label="Mes"></label>`:''}
     ${g.per==='RANGO'?`<label class="cld on"><span>Del</span><input type="date" id="cl-desde" data-b="cl.desde" data-on="cl1" value="${g.desde}" max="${HOY}" aria-label="Desde"><span>al</span><input type="date" data-b="cl.hasta" data-on="cl1" value="${g.hasta}" max="${HOY}" aria-label="Hasta"></label>`:''}
     <select data-b="cl.prov" data-on="cl1" aria-label="Proveedor">${opts(S.provs.filter(p=>!p.anon).map(p=>[p.id,p.n]),g.prov,'Todos los proveedores')}</select>
     ${tab==='reg'?`<select data-b="cl.pago" data-on="cl1" aria-label="Pago">${opts([['CONT','Al contado'],['CRED','A crédito'],['DEBE','Con saldo por pagar'],['VENC','Con cuota vencida']],g.pago,'Contado y crédito')}</select>`:''}
@@ -71,7 +72,7 @@ V.compras=()=>{
   const sT=L.reduce((a,c)=>a+clTot(c),0),sS=L.reduce((a,c)=>a+(c.estado==='VIGENTE'?c.saldo:0),0);
   const head=`<thead><tr><th class="ck"><span class="vh">Marcar</span></th><th>Fecha · N°</th><th>Proveedor · documento</th>${det?'<th>Producto</th><th class="r">Cant.</th><th class="r">Costo</th><th class="r">Dto.</th><th class="r">Importe</th>':'<th colspan="5">Productos</th>'}<th class="r">Total Bs</th><th>Pago</th><th>Estado</th><th><span class="vh">Ver</span></th></tr></thead>`;
   const foot=L.length?`<tfoot><tr><td colspan="8" class="ftl">${L.length} compra${L.length===1?'':'s'}${pages>1?` · se ven ${VL.length}`:''}</td><td class="r"><b>${fm(sT)}</b></td><td colspan="3">${tab==='reg'&&sS>.001?`por pagar <b>${fm(sS)}</b>`:''}</td></tr></tfoot>`:'';
-  const perTxt={HOY:'hoy',SEM:'en los últimos 7 días',MES:'este mes',MESA:'el mes pasado',TODO:'',DIA:'el '+fd(g.dia),RANGO:'del '+fd(clDesde(g))+' al '+fd(clHasta(g))}[g.per];
+  const perTxt={HOY:'hoy',SEM:'en los últimos 7 días',MES:'este mes',MESA:'el mes pasado',MESX:'en '+mesNom(g.mes),TODO:'',DIA:'el '+fd(g.dia),RANGO:'del '+fd(clDesde(g))+' al '+fd(clHasta(g))}[g.per];
   const vacio=`<tbody><tr><td colspan="12" class="empty">No hay compras ${tab==='prep'?'en preparación':tab==='anu'?'anuladas':'registradas'} ${perTxt}${g.prov||g.pago||g.tc||g.q?' con estos filtros':''}.${g.per!=='TODO'?' <button class="lnk" data-a="clSet" data-p="cl.per" data-v="TODO">Ver todas las fechas</button>':''}</td></tr></tbody>`;
   const pb=(v,l,on,d)=>`<button data-a="clPg" data-v="${v}" class="${on?'on':''}" ${d?'disabled':''} aria-label="Página ${v}">${l}</button>`;
   const pager=pages>1?`<div class="tfoot2"><span>Página ${pg} de ${pages}</span><span class="pager">${pb(Math.max(1,pg-1),'‹',0,pg===1)}${Array.from({length:pages},(_,i)=>pb(i+1,i+1,i+1===pg,0)).join('')}${pb(Math.min(pages,pg+1),'›',0,pg===pages)}</span></div>`:'';
@@ -87,9 +88,10 @@ A.clMas=t=>{(S.clx||(S.clx={}))[t.dataset.id]=1};
 ON.cl1=()=>{S.cl.pg=1};
 ON.clDia=()=>{S.cl.per='DIA';S.cl.pg=1};
 /* Fechas en una sola lista. «Un día» e «Intervalo» muestran sus fechas al lado y abren el calendario. */
-const CL_PER=[['TODO','Todas las fechas'],['HOY','Hoy'],['SEM','Últimos 7 días'],['MES','Este mes'],['MESA','Mes pasado'],['DIA','Un día…'],['RANGO','Intervalo de fechas…']];
+const CL_PER=[['TODO','Todas las fechas'],['HOY','Hoy'],['SEM','Últimos 7 días'],['MES','Este mes'],['MESA','Mes pasado'],['MESX','Elegir mes…'],['DIA','Un día…'],['RANGO','Intervalo de fechas…']];
 const clDesde=g=>(g.desde||HOY)<=(g.hasta||HOY)?g.desde||HOY:g.hasta||HOY;
 const clHasta=g=>(g.desde||HOY)<=(g.hasta||HOY)?g.hasta||HOY:g.desde||HOY;
-ON.clPer=()=>{const g=S.cl;g.pg=1;g.dia||=HOY;g.hasta||=HOY;g.desde||=HOY.slice(0,8)+'01';
-  const id={DIA:'#cl-dia',RANGO:'#cl-desde'}[g.per];
+const mesNom=m=>m?MESN[+m.slice(5,7)-1]+' de '+m.slice(0,4):'';
+ON.clPer=()=>{const g=S.cl;g.pg=1;g.dia||=HOY;g.mes||=HOY.slice(0,7);g.hasta||=HOY;g.desde||=HOY.slice(0,8)+'01';
+  const id={DIA:'#cl-dia',MESX:'#cl-mes',RANGO:'#cl-desde'}[g.per];
   if(id){S.focus=id;setTimeout(()=>{try{document.querySelector(id)?.showPicker()}catch(e){}},0)}};
