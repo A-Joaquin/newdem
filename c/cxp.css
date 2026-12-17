@@ -154,3 +154,6 @@
   body.cq-pr .pd-tb thead{display:table-header-group}
   body.cq-pr .pd-tb tr{break-inside:avoid}
 }
+
+/* logo de Mundo Riego en la cabecera de los comprobantes */
+.pd-logo img.logo-mr{display:block;height:54px;width:auto;max-width:260px}

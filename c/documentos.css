@@ -158,3 +158,10 @@
   .pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) :is(.dc-head,.dc-cliente,.dc-datos,thead){break-after:avoid}
   .pdf.fmt-chatgpt{--tinta:#111;--agua:#111;--linea:#999}
 }
+
+/* logo de Mundo Riego en las cabeceras (la imagen ya trae el nombre y «Sistemas de riego») */
+.pdf .dc-marca img.logo-mr{display:block;flex:none;height:50px;width:auto;max-width:100%}
+.pdf.fmt-siesam .dc-cot .dc-marca img.logo-mr{height:44px}
+.pdf.fmt-siesam .dc-cobro .dc-marca{flex-basis:auto}
+.pdf.fmt-siesam .dc-cobro .dc-marca img.logo-mr{height:42px}
+.pdf.fmt-factura .dc-marca img.logo-mr{height:60px}

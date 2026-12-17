@@ -472,3 +472,5 @@ div.el.w{max-width:230px}
 div.el.w2{max-width:300px;white-space:normal;overflow:visible}
 .tbl td.mjt{min-width:220px;max-width:380px}
 @media(pointer:fine){.tbl .eye svg{width:17px;height:17px}}
+
+.paper .logo img.logo-mr{display:block;height:50px;width:auto;flex:none}

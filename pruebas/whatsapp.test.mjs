@@ -248,7 +248,10 @@ test('La nota escapa los textos de la hoja y muestra precios, descuentos e ident
   s.respuestas.push([202,{messageId:id}]);
   assert.ok(s.post(envio).ok);
   const html=s.archivos[0].html;
-  assert.doesNotMatch(html,/<img|<fecha>|<b>José/);
+  /* la única imagen es el logo de Mundo Riego (incrustado en base64); lo que viene de la hoja va escapado */
+  assert.equal((html.match(/<img/g)||[]).length,1);
+  assert.match(html,/<img src="data:image\/jpeg;base64,[A-Za-z0-9+\/=]+" alt="Mundo Riego/);
+  assert.doesNotMatch(html.replace(/<img src="data:image\/jpeg;base64,[^"]+"[^>]*>/,''),/<img|<fecha>|<b>José/);
   for(const texto of ['Ana &amp; &lt;b&gt;José&lt;/b&gt;','N&lt;1','&lt;img src=&#39;fuera&#39;&gt;',
     'V-&quot;23&quot;','&lt;fecha&gt;','20,00','2,00','38,00','Descuento general: Bs 3,00','Total: Bs 35,00'])
     assert.ok(html.includes(texto),texto);

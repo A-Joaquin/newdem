@@ -123,7 +123,9 @@ A.qpSave=()=>{const m=S.modals[S.modals.length-1],d=m.d,e=qpErr(d);m.tried=true;
 
 /* ---------- compra registrada ---------- */
 /* compra registrada: se presenta como una hoja de papel, sin campos editables */
-const LOGO='<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="23" fill="#334155"/><path d="M24 8c-6.5 8.5-11 14.2-11 19.8a11 11 0 0 0 22 0C35 22.2 30.5 16.5 24 8z" fill="#7dd3fc"/><path d="M18.5 29a5.5 5.5 0 0 0 5.5 5.5" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>';
+/* logo de Mundo Riego (c/logo-mundoriego.png); ruta absoluta para que funcione también en las ventanas de impresión */
+const LOGO_SRC=new URL('../c/logo-mundoriego.png',document.currentScript.src).href;
+const LOGO=`<img class="logo-mr" src="${LOGO_SRC}" alt="Mundo Riego · Sistemas de riego">`;
 V.compraVer=()=>{
   const c=S.compras.find(x=>x.id===S.cid);if(!c)return '<p class="empty">No se encontró la compra.</p>';
   const pg=S.pagos.filter(p=>p.compra===c.id),dueno=S.rol==='DUENO',an=c.estado==='ANULADA',pv=PV(c.prov),gx=r2(c.gastos.reduce((a,g)=>a+num(g.monto),0)),sinN=!an&&c.faltaDoc&&!c.nc;
@@ -133,7 +135,7 @@ V.compraVer=()=>{
   ${an?`<div class="note down">Anulada por ${esc(c.anPor)} el ${fd(c.anEn)}. Motivo: ${esc(c.motivo)}</div>`:''}
   ${sinN?`<div class="note wait no-print">Falta el N° del documento del proveedor. <button class="btn sm pri" data-a="docOpen" data-id="${c.id}">Completar</button></div>`:''}
   <article class="paper" aria-label="Compra ${c.num}">${an?'<div class="stamp" aria-hidden="true">ANULADA</div>':''}
-  <header class="phd"><div class="logo">${LOGO}<div><b>Riego · gestión</b><span>Comprobante interno de compra</span></div></div><div class="doc"><div class="t">COMPRA</div><div class="n">${c.num}</div><div>${fd(c.fecha)}</div>${c.hist?.length?'<span class="ch info">Corregida</span>':''}</div></header>
+  <header class="phd"><div class="logo">${LOGO}<div><span>Comprobante interno de compra</span></div></div><div class="doc"><div class="t">COMPRA</div><div class="n">${c.num}</div><div>${fd(c.fecha)}</div>${c.hist?.length?'<span class="ch info">Corregida</span>':''}</div></header>
   <div class="boxes"><div class="box"><div class="k">Proveedor</div><b>${esc(pv?.n||'—')}</b><span>NIT / CI ${esc(pv?.nit||'—')}${pv?.cel?' · cel. '+esc(pv.cel):''}</span></div><div class="box"><div class="k">Documento del proveedor</div><b>${TC[c.tc]} ${c.nc?esc(c.nc):'<span class="ch wait">sin número</span>'}</b><span>del ${fd(c.fecha)}</span></div><div class="box"><div class="k">Entró a</div><b>${esc(almN(c.alm))}</b><span>registró ${esc(c.por)}</span></div><div class="box"><div class="k">Pago</div><b>${c.cond==='CREDITO'?'A crédito':'Al contado'}</b><span>${an?'—':c.saldo>0?'debe Bs '+fm(c.saldo):'pagada'}</span></div></div>
   <div class="scroll"><table class="it"><thead><tr><th class="r">#</th><th>Código</th><th>Producto</th><th class="r">Cantidad</th><th class="r">Costo c/u</th><th class="r">Desc. por pieza</th><th class="r">Importe</th><th class="r">Costo real</th></tr></thead><tbody>${rows}</tbody></table></div>
   <div class="sum"><div class="kv"><span>Suma de importes</span><b>${fm(c.sub)}</b>${c.dP?`<span>Incluye descuentos por pieza de</span><b>${fm(c.dP)}</b>`:''}<span>Descuento sobre el total${c.dm==='PCT'&&c.dv?' ('+fq(c.dv)+' %)':''}</span><b>${c.desc?'− '+fm(c.desc):'—'}</b><span class="tt">Total de la compra</span><b class="tt">Bs ${fm(c.total)}</b><span>Pagado</span><b>${fm(c.pagado)}</b><span>Saldo</span><b>${fm(c.saldo)}</b>${gx?`<span>Gastos externos (aparte)</span><b>${fm(gx)}</b>`:''}</div></div>

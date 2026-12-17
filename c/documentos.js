@@ -161,7 +161,7 @@ function docModelo(tipo,m){
 /* Piezas de presentación. Solo los rótulos y la distribución varían entre formatos. */
 const docSello=d=>d.sello?`<div class="pd-stamp">${esc(d.sello)}</div>`:'';
 const docFecha=d=>[d.fecha,d.hora].filter(Boolean).join(' · ');
-const docMarca=d=>`<div class="dc-marca">${LOGO}<div><b>${esc(d.emisor.n)}</b><i>Sistemas de riego</i></div></div>`;
+const docMarca=d=>`<div class="dc-marca">${LOGO}</div>`;
 const docContacto=e=>[e.tel&&'Tel. '+e.tel,e.cel&&'Cel. '+e.cel].filter(Boolean).join(' · ');
 const docSucursal=d=>d.datos.some(([k])=>k==='Almacén')?'':d.emisor.sucursal;
 const docLineas=lista=>lista.filter(Boolean).map(esc).join('<br>');

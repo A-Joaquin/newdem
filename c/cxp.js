@@ -153,7 +153,7 @@ A.recAnularDo=()=>{const m=S.modals[S.modals.length-1];if(m.mot.trim().length<5)
 /* ---------- documentos como los PDF de SIESAM (vistos el 8-dic: recibo de pago, KX. PROVE., informe general e histórico, compra):
    hoja blanca con letra de imprenta y tablas con líneas, sobre el fondo gris de un visor de PDF con acercar/alejar,
    WhatsApp (591 + número), Imprimir y Descargar PDF (abre la ventana de impresión: «Guardar como PDF»). ---------- */
-const EMP={n:'RIEGO · GESTIÓN',dir:'Av. Ejemplo #123',nit:'1000000019',cel:'70000000',ciu:'COCHABAMBA - Cochabamba Bolivia'}; // datos de ejemplo: en el ERP real salen de la configuración de la empresa
+const EMP={n:'MUNDO RIEGO',dir:'Av. Ejemplo #123',nit:'1000000019',cel:'70000000',ciu:'COCHABAMBA - Cochabamba Bolivia'}; // datos de ejemplo: en el ERP real salen de la configuración de la empresa
 A.recOpen=t=>{const n=t.dataset.n;if(n)S.modals.push({type:'pdf',k:'rec',n})};
 A.ectaOpen=t=>{const pid=+t.dataset.id;if(pid)S.modals.push({type:'pdf',k:'ecta',pid,fil:'CON',det:false})};
 A.infgOpen=()=>{S.modals.push({type:'pdf',k:'infg',det:false})};
@@ -187,7 +187,7 @@ function enLetras(n){
 const letrasBs=v=>enLetras(v).replace(/ Bolivianos$/,'').split(' ').map(w=>w==='y'||/^\d/.test(w)?w:w[0].toUpperCase()+w.slice(1)).join(' ')+' Bs.';
 
 /* piezas comunes: cabecera con logo y datos de la empresa a la izquierda, datos del documento a la derecha */
-const pdfHd=(sub,der)=>`<header class="pd-hd"><div class="pd-logo">${LOGO}<div><b>RIEGO · GESTIÓN</b><i>SISTEMAS DE RIEGO</i></div></div><div class="pd-emp"><b class="pd-en">${EMP.n}</b>${sub?`<b>${sub}</b>`:''}<span><b>Dirección:</b> ${EMP.dir}</span><span><b>NIT:</b> ${EMP.nit}</span><span><b>Celular:</b> ${EMP.cel}</span><b>${EMP.ciu}</b></div><div class="pd-der">${der}</div></header>`;
+const pdfHd=(sub,der)=>`<header class="pd-hd"><div class="pd-logo">${LOGO}</div><div class="pd-emp"><b class="pd-en">${EMP.n}</b>${sub?`<b>${sub}</b>`:''}<span><b>Dirección:</b> ${EMP.dir}</span><span><b>NIT:</b> ${EMP.nit}</span><span><b>Celular:</b> ${EMP.cel}</span><b>${EMP.ciu}</b></div><div class="pd-der">${der}</div></header>`;
 const docN=c=>c.nc||(c.sinNum?'s/n':c.faltaDoc?'pendiente':'');
 const nVenta=c=>c.tc==='FACTURA'?'':(c.tc==='NOTA_VENTA'?'':TC[c.tc]+' ')+docN(c);
 const nFact=c=>c.tc==='FACTURA'?docN(c):'';
@@ -213,7 +213,7 @@ function docRec(m){const P_=S.pagos.filter(p=>p.num===m.n);if(!P_.length)return{
   <p class="pd-son"><b>Son:</b> ${esc(letrasBs(tot))}</p>
   ${an?`<p class="pd-an"><b>ANULADO</b>${p0.anEn?' el '+fd(p0.anEn):''}${p0.anPor?' por '+esc(p0.anPor):''}${p0.anMot?'. Motivo: '+esc(p0.anMot):''}</p>`:''}
   <div class="pd-firmas"><span>Entregué conforme</span><span>Recibí conforme</span></div></article>`;
-  const txt=[`*Recibo de pago ${m.n}* · Riego · gestión`,`Proveedor: ${pv?.n||''}`,`Fecha: ${fd(p0.fecha)} · ${MP[p0.met]}${p0.ref?' · comprobante '+p0.ref:''}`,'',...L.map(x=>`• ${x.c.num} (${docTxt(x.c)}): saldo anterior Bs ${fm(x.a)} · a cuenta Bs ${fm(x.v)} · saldo actual Bs ${fm(x.s)}`),'',`*Total pagado: Bs ${fm(tot)}*`,`Son: ${letrasBs(tot)}`].join('\n');
+  const txt=[`*Recibo de pago ${m.n}* · Mundo Riego`,`Proveedor: ${pv?.n||''}`,`Fecha: ${fd(p0.fecha)} · ${MP[p0.met]}${p0.ref?' · comprobante '+p0.ref:''}`,'',...L.map(x=>`• ${x.c.num} (${docTxt(x.c)}): saldo anterior Bs ${fm(x.a)} · a cuenta Bs ${fm(x.v)} · saldo actual Bs ${fm(x.s)}`),'',`*Total pagado: Bs ${fm(tot)}*`,`Son: ${letrasBs(tot)}`].join('\n');
   return{title:'Recibo de pago '+m.n,html,txt,wa:!an,cel:pv?.cel||''}}
 
 /* estado de cuenta (KX. PROVE. de SIESAM): fecha · N° compra · N. venta · factura · vencim. · días cred. · imp. ori. · deber · haber · saldo; con pagos = histórico */
@@ -227,7 +227,7 @@ function docEcta(m){const i=S.modals.indexOf(m),pv=PV(m.pid);if(!pv)return{title
   <tfoot><tr><td colspan="6" class="l">TOTALES</td><td class="n">${sumF(C,c=>c.total)}</td><td class="n">${sumF(C,c=>c.total)}</td><td class="n">${sumF(C,c=>c.pagado)}</td><td class="n">${sumF(C,c=>c.saldo)}</td></tr></tfoot></table>
   ${cu.venc>.001?`<p class="pd-nota"><b>Vencido al ${fd(HOY)}:</b> ${fm(cu.venc)} Bs.</p>`:''}</article>`;
   const Q=C.filter(c=>c.saldo>.001);
-  const txt=[`*Estado de cuenta* · Riego · gestión`,`Proveedor: ${pv.n}${pv.nit?' (NIT/CI '+pv.nit+')':''}`,`Al ${fd(HOY)}`,'',...(Q.length?Q.map(c=>`• ${c.num} · ${docTxt(c)} · del ${fd(c.fecha)} · vence ${fd(limDe(c))} · importe Bs ${fm(c.total)} · pagado Bs ${fm(c.pagado)} · saldo Bs ${fm(c.saldo)}`):['No tenemos saldo pendiente.']),'',`*Saldo: Bs ${fm(cu.deuda)}*${cu.venc>.001?` (vencido Bs ${fm(cu.venc)})`:''}`,'¿Nos confirman si coincide con sus registros? Gracias.'].join('\n');
+  const txt=[`*Estado de cuenta* · Mundo Riego`,`Proveedor: ${pv.n}${pv.nit?' (NIT/CI '+pv.nit+')':''}`,`Al ${fd(HOY)}`,'',...(Q.length?Q.map(c=>`• ${c.num} · ${docTxt(c)} · del ${fd(c.fecha)} · vence ${fd(limDe(c))} · importe Bs ${fm(c.total)} · pagado Bs ${fm(c.pagado)} · saldo Bs ${fm(c.saldo)}`):['No tenemos saldo pendiente.']),'',`*Saldo: Bs ${fm(cu.deuda)}*${cu.venc>.001?` (vencido Bs ${fm(cu.venc)})`:''}`,'¿Nos confirman si coincide con sus registros? Gracias.'].join('\n');
   const opts_=`<span class="cqseg">${seg('cqSet',`modals.${i}.fil`,[['CON','Con saldo'],['TODAS','Todas']],m.fil)}</span>${conPagos(i,m,'Con pagos')}`;
   return{title:'Estado de cuenta · '+pv.n,html,txt,wa:1,cel:pv.cel||'',opts:opts_}}
 

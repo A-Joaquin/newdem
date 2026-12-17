@@ -11,6 +11,8 @@
   .brandc{flex:1;min-width:0;order:0}
   .brandc .logo{width:32px;height:32px;font-size:15px}
   .brandc small{font-size:11px}
+  .brandc .logo-top{height:34px}
+  .brandc>small{display:none}
   .top .grow{display:none}
   .top>.btn.sm{order:1;width:40px;min-width:40px;height:40px;min-height:40px;padding:0;font-size:0;display:inline-grid;place-items:center;border-radius:10px}
   .top>.btn.sm svg{width:18px;height:18px}

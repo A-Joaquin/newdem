@@ -54,3 +54,6 @@
   .dmenu{position:fixed;left:8px;right:8px;top:auto;margin-top:4px;min-width:0}
 }
 @media print{.chd{display:none!important}}
+
+/* logo de Mundo Riego en la cabecera */
+.brandc .logo-top{display:block;height:44px;width:auto}
