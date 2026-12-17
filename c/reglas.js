@@ -72,8 +72,8 @@ revision=function(c,k){
   }
   if(c.totalDoc!==''&&c.totalDoc!=null){const d=num(c.totalDoc);out.push(Math.abs(d-k.total)<=.05?{s:'ok',t:'Cuadra con el total del documento'}:{s:'no',t:`No cuadra: el documento dice ${fm(d)} y la planilla suma ${fm(k.total)}`})}
   if(cred&&pv){const deuda=deudaProv(pv.id,c.edit||c.id)+k.saldo;if((!ed||k.cambia)&&num(c.anticipo)>k.total)out.push({s:'no',t:'El anticipo pasa el total'});
-    if(deuda>pv.limite+.001)out.push(c.okLim&&S.rol==='DUENO'?{s:'wa',t:`Pasa el límite de crédito (${fm(pv.limite)}): autorizado por el dueño`}:{s:'no',t:pv.limite?`Pasa el límite de crédito: quedaría debiendo ${fm(deuda)} de ${fm(pv.limite)}`:'Este proveedor no tiene crédito (límite 0)',lim:1});
-    else out.push({s:'ok',t:`Dentro del límite de crédito (${fm(deuda)} de ${fm(pv.limite)})`})}
+    if(pvExcede(pv,deuda))out.push(c.okLim&&S.rol==='DUENO'?{s:'wa',t:`Pasa el límite de crédito (${fm(pv.limite)}): autorizado por el dueño`}:{s:'no',t:pv.limite?`Pasa el límite de crédito: quedaría debiendo ${fm(deuda)} de ${fm(pv.limite)}`:'Este proveedor no tiene crédito (límite 0)',lim:1});
+    else if(pv.limite!=null)out.push({s:'ok',t:`Dentro del límite de crédito (${fm(deuda)} de ${fm(pv.limite)})`})}
   /* vencimientos: nunca vacíos ni antes de la compra */
   if(cred&&k.cuotas.length&&c.fecha){const mal=k.cuotas.filter(q=>q.fecha<c.fecha);
     if(mal.length)mal.forEach(q=>out.push({s:'no',t:`La cuota ${q.n} vence (${fd(q.fecha)}) antes de la fecha de compra`}));

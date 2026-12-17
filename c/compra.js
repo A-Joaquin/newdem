@@ -6,7 +6,7 @@
 
 const MPO=()=>opts(Object.entries(MP),S.cf.met);
 const venceTxt=f=>{const d=diasA(f);return d<0?`<span class="cx-vx">ya vencida (hace ${sN(-d,'día')})</span>`:d===0?'vence hoy':d===1?'mañana':'en '+d+' días'};
-const limChk=(c,k,pv)=>pv&&S.rol==='DUENO'&&k.cred&&deudaProv(pv.id,c.edit||c.id)+k.saldo>pv.limite+.001?`<label class="chk"><input type="checkbox" data-b="cf.okLim" ${c.okLim?'checked':''}> Como dueño, autorizo pasar el límite de crédito</label>`:'';
+const limChk=(c,k,pv)=>pv&&S.rol==='DUENO'&&k.cred&&pvExcede(pv,deudaProv(pv.id,c.edit||c.id)+k.saldo)?`<label class="chk"><input type="checkbox" data-b="cf.okLim" ${c.okLim?'checked':''}> Como dueño, autorizo pasar el límite de crédito</label>`:'';
 
 /* ---------- aviso de compra duplicada ---------- */
 function dupBanner(c,k,pv,ed){
@@ -66,7 +66,7 @@ V.compra=()=>{
   if(c._f0==null)c._f0=c.fecha;
   c.pdec=c.pdec||{};Object.keys(k.by).forEach(pid=>{if(!c.pdec[pid])c.pdec[pid]={m:'REC',v:''}});
   const tard=!ed&&c.fecha&&c.fecha<HOY?diasEntre(c.fecha,HOY):0;
-  const pHint=ed&&String(ed.prov)!==String(c.prov)?'La compra, su deuda y sus pagos pasan a este proveedor.':pv?`Crédito: ${pv.limite?pv.dias+' días, límite Bs '+fm(pv.limite,0):'no da crédito'} · debe Bs ${fm(deudaProv(pv.id,c.edit||c.id))}`:'';
+  const pHint=ed&&String(ed.prov)!==String(c.prov)?'La compra, su deuda y sus pagos pasan a este proveedor.':pv?`Crédito: ${pvCredito(pv)} · debe Bs ${fm(deudaProv(pv.id,c.edit||c.id))}`:'';
   /* en filas: proveedor · fecha · almacén / documento · N° · casillas del N° / total del documento · observación */
   const doc=`<section class="sec"><h2>Proveedor y documento</h2><div class="cx-doc">
     <div class="f req cx-s3"><span id="cf-prov-l">Proveedor</span><div class="cx-pv"><select id="cf-prov" aria-labelledby="cf-prov-l" data-b="cf.prov" data-on="cfProv">${provOpts(c.prov)}</select><button class="btn" data-a="provNew" data-for="cf.prov">+ Proveedor nuevo</button></div>${pHint?`<span class="hint">${pHint}</span>`:''}</div>

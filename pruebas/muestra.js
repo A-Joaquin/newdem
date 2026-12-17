@@ -57,7 +57,7 @@ FASES[11]=async()=>{
   await caso('M1','Reglas y clientes',async()=>{
     await menu('Ventas','Nueva venta');await clic('Reglas de venta');await escribir('Vendedores','Rosa, José');await clic('Guardar');
     const C=[
-      {n:'Agropecuaria San Benito',tipo:'NIT',doc:'1023456027',razon:'Agropecuaria San Benito SRL',cel:'71711122',dir:'Av. Blanco Galindo km 9, Quillacollo',lim:3000,dias:15},
+      {n:'Agropecuaria San Benito',tipo:'NIT',doc:'4082169035',razon:'Agropecuaria San Benito SRL',cel:'71711122',dir:'Av. Blanco Galindo km 9, Quillacollo',lim:3000,dias:15},
       {n:'Hacienda El Paso',tipo:'CI',doc:'4567891',cel:'72233445',dir:'Comunidad El Paso, Quillacollo',lim:1500,dias:7},
       {n:'Vivero Las Flores',cel:'76655443',dir:'Calle Jordán 455, Cochabamba',tel:'4256677',lim:800,dias:10},
       {n:'Constructora Andina',tipo:'NIT',doc:'3021456018',razon:'Constructora Andina SRL',cel:'70123456',dir:'Av. América 1120, Cochabamba',tel:'4401122',lim:5000,dias:30},

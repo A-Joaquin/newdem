@@ -1,7 +1,7 @@
 /* Ventas al contado y a crédito. El formulario vive en la pestaña. Solo la confirmación toca el kardex. */
 ROL.VENDEDOR='Vendedor';
 Object.assign(ORIG,{EDIT_VENTA:'Edición de venta',ANU_VENTA:'Anulación de venta'});
-const vReglas=()=>({id:'venta',tasa:13,verCosto:false,dias:15,maximo:30,limite:0,inicial:false,validez:15,motivos:'Precio, Sin stock, Compró en otro lado, Sin respuesta',devDia:false,...S.reglasVenta[0]});
+const vReglas=()=>({id:'venta',salidaLotes:'FEFO',tasa:13,verCosto:false,dias:15,maximo:30,limite:0,inicial:false,validez:15,motivos:'Precio, Sin stock, Compró en otro lado, Sin respuesta',devDia:false,...S.reglasVenta[0]});
 const vDias=c=>c?.dias??vReglas().dias;
 const vLimite=c=>c?.limite??vReglas().limite;
 const vPlazo=x=>/^\d{1,4}$/.test(String(x))&&+x>0;
@@ -15,7 +15,8 @@ const vSelector=()=>S.rol==='VENDEDOR'&&vUsuarios()[0]!=='VENDEDOR'?
   `<label>Nombre <select data-b="vOperador" data-on="rol">${opts(vUsuarios().map(k=>[k,vNombre(k)]),vUsuario())}</select></label>`:'';
 const vCostoVisible=()=>vDueno()||vReglas().verCosto;
 const vRegistro=id=>S.ventas.find(v=>v.id==id);
-const vCliente=id=>S.clientes.find(c=>c.id==id);
+const vActivos=()=>S.clientes.filter(c=>c.activo!==false);
+const vCliente=id=>S.clientes.find(c=>c.id==id&&c.activo!==false);
 const vPuedeCorregir=v=>v?.estado==='VIGENTE'&&(vDueno()||S.rol==='VENDEDOR'&&v.vendedor===vUsuario()&&v.fecha===HOY);
 const vEdita=v=>vPuedeCorregir(v)&&!v.devols?.length;
 const vAnula=v=>vDueno()&&vEdita(v)&&diasEntre(v.fecha,HOY)<=7&&!v.cobros?.length;
@@ -46,6 +47,7 @@ M.vReglas=m=>{
   return {title:'Reglas de venta',cls:'sm',body:`<div class="g1">${F('Recargo con factura (%)',vMonto(b+'.tasa',m.tasa))}
     ${F("Vendedores (nombres separados por comas)",vCampo(b+".lista",m.lista))}
     <label class="chk"><input type="checkbox" data-b="${b}.verCosto" ${m.verCosto?'checked':''}> Mostrar costo y margen al Vendedor</label>
+    ${F('Salida de lotes',`<select data-b="${b}.salidaLotes">${opts([['FEFO','Vence primero'],['PEPS','Entró primero']],m.salidaLotes)}</select>`)}
     ${F('Límite predeterminado (Bs)',vMonto(b+'.limite',m.limite))}
     ${F('Días de crédito por defecto',vCampo(b+'.dias',m.dias,'inputmode="numeric"'))}
     ${F('Plazo máximo (días)',vCampo(b+'.maximo',m.maximo,'inputmode="numeric"'))}
@@ -61,7 +63,7 @@ A.vRegGuardar=()=>{
   if(!vDueno()||!vValido(m.tasa)||num(m.tasa)>100)return toast('Indica un porcentaje entre 0 y 100.');
   if(!vValido(m.limite)||!vPlazo(m.dias)||!vPlazo(m.maximo)||+m.dias>+m.maximo)return toast('Revisa el límite y los días de crédito. El plazo por defecto debe estar dentro del máximo.');
   if(!vPlazo(m.validez)||!m.motivos.split(',').some(t=>t.trim()))return toast('Indica días de validez y al menos un motivo de pérdida.');
-  S.reglasVenta=[{id:'venta',validez:+m.validez,motivos:m.motivos.trim(),devDia:m.devDia,dias:+m.dias,maximo:+m.maximo,limite:num(m.limite),inicial:m.inicial,tasa:num(m.tasa),verCosto:m.verCosto,nombres:[...new Set(m.lista.split(',').map(n=>n.trim()).filter(Boolean))]}];A.close();
+  S.reglasVenta=[{id:'venta',salidaLotes:m.salidaLotes,validez:+m.validez,motivos:m.motivos.trim(),devDia:m.devDia,dias:+m.dias,maximo:+m.maximo,limite:num(m.limite),inicial:m.inicial,tasa:num(m.tasa),verCosto:m.verCosto,nombres:[...new Set(m.lista.split(',').map(n=>n.trim()).filter(Boolean))]}];A.close();
 };
 
 /* Listas de Ventas. La selección pertenece a la lista y caduca si la fila desaparece. */
@@ -99,7 +101,7 @@ const vlCheck=(path,val,t)=>`<label class="chk"><input type="checkbox" data-b="$
 const vlPersonas=(p,g,L,k='vendedor')=>vlSelect(p,k,g,k==='vendedor'?'Vendedor':'Usuario / cajero',
   [...new Set(L.map(x=>x[k]).filter(Boolean))].map(u=>[u,vNombre(u)]),k==='vendedor'?'Todos los vendedores':'Todos los usuarios');
 const vlAlm=(p,g)=>vlSelect(p,'alm',g,'Almacén',S.alms.map(a=>[a.id,a.n]),'Todos los almacenes');
-const vlCliente=(p,g)=>vlSelect(p,'cliente',g,'Cliente',S.clientes.map(c=>[c.id,c.n+' · '+c.id]),'Todos los clientes');
+const vlCliente=(p,g)=>vlSelect(p,'cliente',g,'Cliente',vActivos().map(c=>[c.id,c.n+' · '+c.id]),'Todos los clientes');
 /* Fechas como en Compras: una sola lista (CL_PER de c/compras.js); «Elegir mes», «Un día» e «Intervalo» muestran su campo al lado. */
 function vlPeriodo(p,g){
   const f=(k,t,tipo='date')=>vCampo(p+'.'+k,g[k],`id="${p}-${k}" type="${tipo}" max="${tipo==='month'?HOY.slice(0,7):HOY}" aria-label="${t}"`);
@@ -175,56 +177,105 @@ function vClientesFiltrados(g){
     r.n++;if(v.fecha>r.ultima)r.ultima=v.fecha;
     compras.set(id,r);
   }
-  return crAgrupar(S.clientes.filter(c=>vlTexto(S.vCliQ,vlDatos(c))))
-    .filter(x=>!g.saldo||x.saldo).map(x=>({...x,...compras.get(String(x.c.id))}));
+  const b=crBusqueda(S.vCliQ);
+  return crAgrupar(vActivos().filter(b.incluye))
+    .filter(x=>!g.saldo||x.saldo).map(x=>({...x,nota:b.nota(x.c),...compras.get(String(x.c.id))}));
 }
 V.clientes=()=>{
   const g=S.vClientes||={sel:''},L=vClientesFiltrados(g),c=vlElegida(g,L),id=c?.c.id;
   return vlTitulo('Clientes','un cliente','vCliExcel')+
     `<div class="tbar vl-bar">${vlBot('vFicha','+ Nuevo cliente','',true,'pri')}${vlBot('vFicha','Editar',id)}${vlBot('vDeCliente','Ventas',id)}
-    ${vlBot('crDetalle','Cuenta',id)}${vlBot('crCobrar','Cobrar',id,c?.saldo)}${vDueno()?vlBot('crUnir','Unir',id,id&&S.clientes.length>1):''}
+    ${vlBot('crDetalle','Cuenta',id)}${vlBot('crCobrar','Cobrar',id,c?.saldo)}${vDueno()?vlBot('crUnir','Unir',id,id&&vActivos().length>1)+vlBot('crRepetidos','Posibles repetidos','',true):''}
     <span class="grow"></span>${vlCheck('vClientes.saldo',g.saldo,'Con saldo')}
     ${vCampo('vCliQ',S.vCliQ,'type="search" placeholder="Código, cliente, documento o contacto" aria-label="Buscar clientes"')}</div>`+
     vlTabla(['Código','Cliente','Razón social','Documento','Contacto y dirección','#Crédito Bs · plazo','#Saldo Bs','Última compra','#N.º de compras'],
-    L.map(({c,saldo,dias,ultima,n})=>vlFila('vClientes',g,c,vlTd(c.id)+vlTd('<b>'+esc(c.n)+'</b>')+vlTd(esc(c.razon))
+    L.map(({c,saldo,dias,ultima,n,nota})=>vlFila('vClientes',g,c,vlTd(c.id+vlNota(nota))+vlTd('<b>'+esc(c.n)+'</b>')+vlTd(esc(c.razon))
       +vlTd(esc(c.nit||'—')+vlNota(c.tipo))+vlTd(esc([c.cel,c.tel].filter(Boolean).join(' · '))+vlNota(c.correo)+vlNota(c.dir),'vl-texto')
       +vlLimite(c)+vlTd(fm(saldo)+(dias?`<br><span class="ch down">${sN(dias,'día')} de mora</span>`:''),'r')+vlTd(fd(ultima))+vlTd(n||0,'r'))));
 };
 A.vCliExcel=()=>vCsv('clientes',['Código','Cliente','Razón social','Documento','Tipo','Celular','Teléfono','Correo','Dirección','Límite','Días','Saldo','Días de mora','Última compra','N.º de compras'],
   vClientesFiltrados(S.vClientes).map(({c,saldo,dias,ultima,n})=>[...vlDatos(c),vNum(vLimite(c)),vDias(c),vNum(saldo),dias,ultima,n||0]));
-A.vFicha=t=>S.modals.push({type:'vFicha',rapida:S.view==='venta',d:clone(vCliente(t.dataset.id)||{tipo:S.view==='venta'?'NIT/CI':'CI'})});
+A.vFicha=t=>{
+  const rapida=S.view==='venta',q=rapida?S.vf.buscarCliente?.trim():'';
+  const d=clone(vCliente(t.dataset.id)||{tipo:rapida?'NIT/CI':'CI'});
+  if(!d.id&&q){
+    const digitos=q.replace(/\D/g,'');
+    if(/^[\d. +\-]+$/.test(q))d[digitos.length===8?'cel':'nit']=digitos;
+    else d.n=q;
+  }
+  S.modals.push({type:'vFicha',rapida,d});
+  if(!d.id&&d.nit)ON.vNit();
+};
+function vCompletarProveedor(d,p){
+  const relleno={};
+  for(const [k,v] of Object.entries({n:p.n,razon:p.n,cel:p.cel}))
+    if(!String(d[k]||'').trim()&&v)d[k]=relleno[k]=v;
+  return relleno;
+}
+ON.vNit=()=>{
+  const m=vModal(),d=m.d,p=crProveedor(d.nit);
+  // Quitar solo lo autocompletado si se corrige el documento.
+  for(const [k,v] of Object.entries(m.relleno||{}))if(d[k]===v)d[k]='';
+  m.relleno=p?vCompletarProveedor(d,p):{};
+};
 M.vFicha=m=>{
   const d=m.d,b='modals.'+S.modals.indexOf(m)+'.d.';
-  const campo=(k,t)=>F(t,vCampo(b+k,d[k],k==='cel'?'type="tel"':''),{req:k==='n'});
+  const campo=(k,t)=>F(t,vCampo(b+k,d[k],k==='cel'?'type="tel"':k==='nit'?'data-on="vNit"':''),{req:k==='n'});
+  const p=crProveedor(d.nit),vinculo=d.prov&&crNit(d.nit)===crNit(vCliente(d.id)?.nit)&&PV(d.prov);
+  const aviso=p?`<p class="note info">Este NIT es del proveedor ${esc(p.n)}</p>`:'';
+  const ficha=vinculo?`<p class="note info">También es proveedor: ${esc(vinculo.n)}</p>`:'';
   return {title:d.id?'Editar cliente':'Nuevo cliente',body:`<div class="g">${campo('n','Nombre')}${campo('cel','Celular')}
     ${m.rapida?'':F('Tipo de documento',`<select data-b="${b}tipo">${opts(['CI','NIT','NIT/CI','Pasaporte'].map(x=>[x,x]),d.tipo)}</select>`)}
     ${campo('nit',m.rapida?'NIT o CI (opcional)':'Documento')}
     ${m.rapida?'':campo('razon','Razón social')+campo('dir','Dirección')+campo('correo','Correo')+campo('tel','Teléfono')}
-    ${m.rapida?'':crFicha(d,b)}</div>${crParecidos(d)}`,foot:vPie('vCliGuardar','Guardar cliente')};
+    ${m.rapida?'':crFicha(d,b)}</div>${ficha||aviso}${crAviso(m)}`,foot:vPie('vCliGuardar','Guardar cliente')};
 };
-A.vCliGuardar=()=>{
-  const {d,rapida}=vModal();
+A.vCliGuardar=()=>vGuardarCliente(false);
+function vGuardarCliente(confirmado){
+  const {d,rapida}=vModal(),otro=crPorNit(d.nit,d.id);
+  if(otro)return toast('Este NIT o CI es de '+otro.n+'.');
+  const p=crProveedor(d.nit);
+  if(p)vCompletarProveedor(d,p);
   if(!d.n?.trim())return toast('Escribe el nombre del cliente.');
+  if(!crNit(d.nit)&&!celD(d.cel))return toast('Escribe el celular o el NIT/CI: sin eso no se puede reconocer al cliente. Para una sola compra usa Cliente de mostrador.');
   d.n=d.n.trim();
   if(d.id&&!vCliente(d.id))return toast('La ficha cambió. Vuelve a abrir Clientes.');
+  if(!d.id&&!confirmado&&crParecidos(d).length)return S.modals.push({type:'crRevisar',d,rapida});
   if(!rapida&&vDueno()){
     const err=crGuardarFicha(d);
     if(err)return toast(err);
   }
+  if(p){d.prov=p.id;d.tipo=p.td||'NIT'}
   if(d.id){
     const actual=vCliente(d.id);
     if(!vDueno()){delete d.limite;delete d.dias}
     if(actual.iniciales)delete d.iniciales;
+    if(!p&&crNit(actual.nit)!==crNit(d.nit))d.prov=null;
     Object.assign(actual,d);
   }
-  else{d.id=++S.seq.id;S.clientes.push(d)}
+  else{
+    d.id=++S.seq.id;d.creado=HOY;d.por=vUsuario();S.clientes.push(d);
+  }
   if(rapida){S.vf.cliente=String(d.id);ON.vCliente()}
   else S.vCliQ='';
   A.close();toast('Cliente guardado.');
 };
+function vBuscaCliente(f){
+  const q=f.buscarCliente?.trim(),b=crBusqueda(q),L=vActivos(),coinciden=[],otros=[];
+  if(q)for(const c of L){
+    if(b.nota(c))coinciden.unshift(c);
+    else if(b.incluye(c))coinciden.push(c);
+    else otros.push(c);
+  }
+  const lista=q?[...coinciden,...otros]:L;
+  const resultados=q?coinciden.slice(0,6).map(c=>vBoton('vElegirCliente',esc(crIdentidad(c)+' '+(b.nota(c)||'')),c.id)).join('')||'<span class="hint">Sin coincidencias</span>':'';
+  return `<div class="g1" style="min-width:0">${vCampo('vf.buscarCliente',f.buscarCliente,'type="search" placeholder="Nombre, celular o NIT" aria-label="Buscar cliente"')}
+    ${resultados}${F('Cliente',`<select data-b="vf.cliente" data-on="vCliente">${opts(lista.map(x=>[x.id,x.n+(x.nit?' · '+x.nit:'')]),f.cliente,'Cliente de mostrador')}</select>`)}</div>`;
+}
+A.vElegirCliente=t=>{S.vf.cliente=t.dataset.id;ON.vCliente()};
 ON.vCliente=()=>{
   const f=S.vf,c=vCliente(f.cliente);
-  f.contacto='';f.cel='';f.nit=c?.nit||'';f.razon=c?.razon||c?.n||'';
+  f.buscarCliente='';f.contacto='';f.cel='';f.nit=c?.nit||'';f.razon=c?.razon||c?.n||'';
 };
 
 /* Cálculo por presentación y descuento real de cada línea, antes del recargo. */
@@ -257,6 +308,20 @@ function vCalcular(f){
   return {lines,demanda,sub,dg,recargo,tasa,total,error,bajo:lines.some(l=>l.bajo)};
 }
 
+const vVencido=l=>!!l?.venc&&l.venc<HOY;
+const vOrdenLotes=(modo=vReglas().salidaLotes)=>(a,b)=>
+  (modo==='PEPS'?0:Number(!a.venc)-Number(!b.venc)||(a.venc||'').localeCompare(b.venc||''))||a.fecha.localeCompare(b.fecha);
+const vLotes=(pid,alm)=>S.lotes.filter(l=>l.pid===pid&&l.alm===alm&&l.disp>0);
+function vDisponible(pid,alm){
+  const p=P(pid),stock=PA(pid,alm)?.stock||0;
+  if(!p?.lote)return stock;
+  return Math.min(stock,r4(vLotes(p.id,alm).reduce((s,l)=>vVencido(l)?s:s+l.disp,0)));
+}
+function vStockTxt(p,alm){
+  if(p.tipo==='KIT')return 'arma '+fq(comboArma(p,alm,vDisponible));
+  return p.lote&&PA(p.id,alm)?fq(vDisponible(p.id,alm))+' '+esc(uab(p.uni)):stockTxt(p,alm);
+}
+
 /* Agrupar antes de validar permite mezclar rollos, metros y kits del mismo producto.
    Guardamos cada salida con su costo y lote para poder deshacer exactamente la parte que vuelve. */
 function vStock(alm,demanda,anterior=[]){
@@ -265,13 +330,16 @@ function vStock(alm,demanda,anterior=[]){
     const p=P(pid),pa=PA(pid,alm),prev=salidas.filter(x=>x.pid===p.id);
     let dif=r4((demanda[pid]||0)-prev.reduce((s,x)=>s+x.q,0));
     if(dif>0){
-      const lotes=p.lote?S.lotes.filter(x=>x.pid===p.id&&x.alm===alm&&x.disp>0).sort((a,b)=>a.fecha.localeCompare(b.fecha)):[{disp:pa?.stock||0}];
+      const lotes=p.lote?vLotes(p.id,alm).sort(vOrdenLotes()):[{disp:pa?.stock||0}];
       if(dif<=r4(pa?.stock||0))for(const l of lotes){
+        if(vVencido(l))continue;
         const q=Math.min(dif,l.disp);
         const x={pid:p.id,q,costo:pa.prom,lote:l.num,docOrig:l.doc};
         salidas.push(x);cambios.push(x);
         dif=r4(dif-q);if(!dif)break;
       }
+      const vencido=dif&&lotes.find(vVencido);
+      if(vencido)return {error:`${lotes.every(vVencido)?'Solo queda stock vencido':'No alcanza el stock vigente'} de ${p.n}: lote ${vencido.num} venció el ${fd(vencido.venc)}. Haz un ajuste o revisa el lote.`};
       if(dif)return {error:'Stock insuficiente de '+p.n+' en '+almN(alm)+'.'};
     }else if(dif<0){
       for(const x of prev.reverse()){
@@ -346,11 +414,11 @@ function vCatalogo(f){
   const marca=p=>esc(nmOf(S.marcas,p.marca));
   const lista=filas?`<div class="v-lista-w"><table class="v-lista"><thead><tr><th class="v-cod">Código</th><th>Producto</th><th class="r">Stock</th><th class="v-ub">Ubicación</th><th class="r">Precio Bs</th><th aria-label="Agregar"></th></tr></thead><tbody>
       ${hoja.map(p=>`<tr data-a="vAgregar" data-id="${p.id}" class="${ya[p.id]?'ya':''}"><td class="v-cod">${p.cod}</td><td><b>${esc(p.n)}</b> <span class="hint">${marca(p)}</span>${enC(p)}</td>
-        <td class="r">${stockTxt(p,f.alm)}</td><td class="v-ub">${esc(vUbic(p))}</td><td class="r"><b>${fm(vPrecio(p,f.alm))}</b> <span class="hint">/ ${esc(uab(p.uni))}</span></td>
+        <td class="r">${vStockTxt(p,f.alm)}</td><td class="v-ub">${esc(vUbic(p))}</td><td class="r"><b>${fm(vPrecio(p,f.alm))}</b> <span class="hint">/ ${esc(uab(p.uni))}</span></td>
         <td><button class="btn sm v-add" data-a="vAgregar" data-id="${p.id}" aria-label="Agregar ${esc(p.n)}">+</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">Sin productos.</td></tr>'}</tbody></table></div>`
     :`<div class="v-cards">${hoja.map(p=>`<button class="v-card${ya[p.id]?' ya':''}" data-a="vAgregar" data-id="${p.id}">
       <span class="hint">${p.cod} · ${marca(p)}</span><b>${esc(p.n)}</b>
-      <span>${stockTxt(p,f.alm)} · ${esc(vUbic(p))}</span><strong>Bs ${fm(vPrecio(p,f.alm))} / ${esc(uab(p.uni))}</strong>${enC(p)}</button>`).join('')||'<p class="empty">Sin productos.</p>'}</div>`;
+      <span>${vStockTxt(p,f.alm)} · ${esc(vUbic(p))}</span><strong>Bs ${fm(vPrecio(p,f.alm))} / ${esc(uab(p.uni))}</strong>${enC(p)}</button>`).join('')||'<p class="empty">Sin productos.</p>'}</div>`;
   return `<div class="v-catalogo">
     <div class="v-flex">${vCampo('vf.q',f.q,'type="search" id="v-q" placeholder="Buscar o escanear código" data-on="vPagina"')}${vBoton('vBuscar','Buscar (F9)')}
       <div class="v-seg" role="group" aria-label="Ver catálogo">${[['tarjetas','Tarjetas'],['filas','Filas']].map(([k,t])=>`<button class="btn sm${vCatModo()===k?' pri':''}" data-a="vCatModo" data-id="${k}" aria-pressed="${vCatModo()===k}">${t}</button>`).join('')}</div></div>
@@ -366,7 +434,7 @@ M.vBuscar=m=>{
   const b='modals.'+S.modals.indexOf(m),L=vProductos(m.q),n=Object.values(m.sel).filter(Boolean).length;
   return {title:'Buscar productos',cls:'lg',body:`<div class="g1">${vCampo(b+'.q',m.q,'id="v-f9" type="search" placeholder="Nombre, marca o código" data-on="vFiltro"')}
     <table class="tbl stack"><thead><tr><th>Producto</th><th>Marca</th><th>Stock</th><th>Unidad</th><th>Precio (Bs)</th><th>Ubicación</th></tr></thead><tbody>
-    ${L.slice((m.pg-1)*40,m.pg*40).map(p=>`<tr><td><label class="chk"><input type="checkbox" data-b="${b}.sel.${p.id}" ${m.sel[p.id]?'checked':''}>${p.cod} · ${esc(p.n)}</label></td><td>${esc(nmOf(S.marcas,p.marca))}</td><td>${stockTxt(p,S.vf.alm)}</td><td>${esc(uab(p.uni))}</td><td>${fm(vPrecio(p,S.vf.alm))}</td><td>${esc(vUbic(p))}</td></tr>`).join('')||'<tr><td colspan="6">Sin coincidencias.</td></tr>'}</tbody></table></div>`,
+    ${L.slice((m.pg-1)*40,m.pg*40).map(p=>`<tr><td><label class="chk"><input type="checkbox" data-b="${b}.sel.${p.id}" ${m.sel[p.id]?'checked':''}>${p.cod} · ${esc(p.n)}</label></td><td>${esc(nmOf(S.marcas,p.marca))}</td><td>${vStockTxt(p,S.vf.alm)}</td><td>${esc(uab(p.uni))}</td><td>${fm(vPrecio(p,S.vf.alm))}</td><td>${esc(vUbic(p))}</td></tr>`).join('')||'<tr><td colspan="6">Sin coincidencias.</td></tr>'}</tbody></table></div>`,
     foot:(m.pg>1?vBoton('vPagBuscar','Anterior',m.pg-1):'')+(m.pg*40<L.length?vBoton('vPagBuscar','Siguiente',m.pg+1):'')+vPie('vSeleccion','Agregar ('+n+')')};
 };
 A.vSeleccion=()=>{
@@ -493,7 +561,7 @@ V.venta=()=>{
   return `<div class="ph"><div><h1>${f.edit?'Editar venta '+esc(vRegistro(f.edit)?.num):f.cot?'Cotizar'+(f.cot.id?' · '+cotDe(f.cot.id)?.num:''):f.origen?'Vender · '+cotDe(f.origen)?.num:'Punto de venta'}</h1><p class="sub">${esc(almN(f.alm))} · ${fd(HOY)}</p></div>
     <div class="acts">${!f.edit&&!f.origen&&!f.cot?.id?vBoton('cotModo',f.cot?'Vender':'Cotizar','','pri'):''}
     <button class="btn" data-a="go" data-v="cotiz">Cotizaciones</button>${vDueno()?vBoton('vReglas','Reglas de venta'):''}<button class="btn" data-a="go" data-v="ventas">Lista de ventas</button></div></div>
-    <div class="sec v-cliente">${F('Cliente',`<select data-b="vf.cliente" data-on="vCliente">${opts(S.clientes.map(x=>[x.id,x.n+(x.nit?' · '+x.nit:'')]),f.cliente,'Cliente de mostrador')}</select>`)}
+    <div class="sec v-cliente">${vBuscaCliente(f)}
     ${vBoton('vFicha','+ Nuevo cliente')}<span class="hint">${c?(c.cel?'Cel. '+esc(c.cel)+'<br>':'')+crResumen(c):f.cot?'Nombre y celular requeridos':f.contacto?esc(f.contacto)+' · '+esc(f.cel):'Al contado'}</span>
     ${F('Vendedor',`<select data-b="vf.vendedor" ${vDueno()?'':'disabled'}>${opts([...new Set(['DUENO',...vUsuarios(),f.vendedor])].map(k=>[k,vNombre(k)]),f.vendedor)}</select>`)}</div>
     ${f.cot?cotCampos(f,c):f.origen?vError(k.error||vStock(f.alm,k.demanda).error):''}
@@ -505,7 +573,14 @@ A.vReset=()=>{const {edit,cot,origen}=S.vf;S.vf=null;if(cot||origen)go({view:'co
 /* Permiso de un solo uso para este carrito, día, cliente, almacén y costos. */
 const vFirma=(f,k)=>JSON.stringify([HOY,f.edit,f.origen,f.version,f.contacto,f.cel,f.alm,f.vendedor,f.cliente,f.nit,f.razon,f.factura,k.tasa,k.dg,k.total,
   k.lines.map(l=>[l.pid,l.fac,l.q,l.pu,l.dl,r4(l.costo)])]);
-const vPermiso=(f,k)=>S.permisosVenta.find(x=>x.id===f.permiso&&x.firma===vFirma(f,k));
+function vResolver(p,estado){
+  Object.assign(p,{estado,resuelto:ahora(),resFecha:HOY,resPor:estado==='VENCIDO'?'':vUsuario()});
+}
+function vSolicitudes(){
+  for(const p of S.permisosVenta)if(p.estado==='PENDIENTE'&&p.fecha<HOY)vResolver(p,'VENCIDO');
+  return S.permisosVenta;
+}
+const vPermiso=(f,k)=>vSolicitudes().find(x=>x.id===f.permiso&&x.fecha===HOY&&x.firma===vFirma(f,k));
 A.vPedir=()=>{
   const f=S.vf,k=vCalcular(f);
   if(k.error)return toast(k.error);
@@ -516,9 +591,9 @@ A.vPedir=()=>{
   toast('Solicitud registrada. Espera la autorización del dueño antes de pagar.');
 };
 A.vPermiso=t=>{
-  const p=S.permisosVenta.find(x=>x.id==t.dataset.id);
-  if(!vDueno()||p?.dev||p?.estado!=='PENDIENTE')return;
-  p.estado=t.dataset.estado;p.resuelto=ahora();
+  const p=vSolicitudes().find(x=>x.id==t.dataset.id);
+  if(!vDueno()||p?.dev||p?.estado!=='PENDIENTE'||p.fecha!==HOY)return;
+  vResolver(p,t.dataset.estado);
 };
 function vValidar(f,k){
   const v=vRegistro(f.edit);
@@ -663,7 +738,7 @@ A.vConfirmar=()=>{
   if(o?.entregada&&!f.pendiente)v.entregada=o.entregada;
   if(o?.cotId||f.origen)v.cotId=o?.cotId||f.origen;
   if(o?.demo)v.demo=true;
-  if(k.bajo&&!vDueno()){v.permiso=f.permiso;vPermiso(f,k).estado='USADO'}
+  if(k.bajo&&!vDueno()){v.permiso=f.permiso;vResolver(vPermiso(f,k),'USADO')}
   if(o)v.hist.push({fecha:HOY,hora:ahora(),por:vNombre(vUsuario()),motivo:f.motivo.trim(),antes:vResumen(o),despues:vResumen(v)});
   vMover(v,plan,o?'EDIT_VENTA':'VENTA');
   if(o)S.ventas[S.ventas.indexOf(o)]=v;else S.ventas.push(v);
@@ -807,15 +882,19 @@ V.ventas=()=>{
 };
 function vInicio(){
   if(!vDueno())return '';
+  const vencidas=vSolicitudes().filter(p=>p.estado==='VENCIDO');
   const P=S.permisosVenta.filter(p=>!p.dev&&p.estado==='PENDIENTE'&&p.fecha===HOY);
   const E=S.ventas.filter(v=>v.hist.length);
-  if(!P.length&&!E.length)return '';
+  const nuevos=crNuevos();
+  if(!P.length&&!E.length&&!vencidas.length&&!nuevos)return '';
   return `<section class="sec g1"><h2>Ventas</h2>
+    ${nuevos?vBoton('crRepetidos','Clientes nuevos parecidos a otros ('+nuevos+')'):''}
     ${P.map(p=>`<div><b>Precio bajo el costo · ${esc(vNombre(p.vendedor))} · ${esc(p.nombre)}</b> · ${p.hora} · ${esc(almN(p.alm))}
       ${p.lines.map(l=>`<p>${esc(l.n)} · ${fq(l.q)} ${esc(l.unidad)} · Costo unitario Bs ${fm(l.costo)} · Margen ${fm(l.margen)} %</p>`).join('')}
       <div class="bar">Total Bs ${fm(p.total)}
       <button class="btn pri" data-a="vPermiso" data-id="${p.id}" data-estado="AUTORIZADO">Autorizar precio</button>
       <button class="btn" data-a="vPermiso" data-id="${p.id}" data-estado="RECHAZADO">Rechazar</button></div></div>`).join('')}
+    ${vencidas.length?`<details><summary>Solicitudes vencidas (${vencidas.length})</summary>${vencidas.map(p=>`<p>Vencida · ${fd(p.fecha)} · ${esc(vNombre(p.vendedor))} · ${p.dev?'Devolución '+esc(vRegistro(p.dev.id)?.num):'Precio · '+esc(p.nombre)}</p>`).join('')}</details>`:''}
     ${E.length?`<details><summary>Ventas editadas (${E.length})</summary>${E.reverse().map(v=>`<div>${vBoton('vVer',v.num,v.id)} ${esc(v.nombre)}${vHistoria(v)}</div>`).join('')}</details>`:''}</section>`;
 }
 

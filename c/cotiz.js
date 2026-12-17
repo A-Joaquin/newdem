@@ -160,7 +160,7 @@ V.cotiz=()=>{
   const g=S.cotLista||=vlBase(),{rango,L}=cotFiltradas(g),p='cotLista';
   const c=vlElegida(g,L),id=c?.id,abierta=cotAbierta(c)&&cotRol(),v=vRegistro(c?.venta);
   const tabs=vlTabs(p,g,cotTabs.map(([k,t,e])=>[k,t,S.cots.filter(c=>cotEstado(c)===e).length]));
-  const clientes=new Map(S.cots.map(c=>[cotClave(c),c.nombre+' · '+(c.cliente||c.cel)]));
+  const clientes=new Map(S.cots.map(c=>[cotClave(c),(vCliente(c.cliente)?.n||c.nombre)+' · '+(c.cliente||c.cel)]));
   const barra=`<div class="tbar vl-bar">${vlBot('cotNueva','+ Nueva cotización','',cotRol(),'pri')}${vlBot('cotVer','Ver',id)}
     ${vlBot('cotEditar','Editar',id,abierta)}${vlBot('cotDuplicar','Duplicar',id,id&&cotRol())}${vlBot('cotVender','Vender',id,abierta&&cotEstado(c)==='Vigente')}
     ${vlBot('vVer','Ver venta',v?.id)}${vlBot('cotCerrar','Marcar perdida',id,abierta)}${vlBot('cotAnular','Anular',id,abierta,'danger')}
@@ -221,7 +221,7 @@ const devResto=(v,i)=>P(v.lines[i].pid)?.tipo==='SERVICIO'?0:r4(v.lines[i].q-dev
 const devDisponible=v=>v?.estado==='VIGENTE'&&v.lines.some((l,i)=>devResto(v,i)>0);
 function devAccion(v){
   if(!cotRol()||!devDisponible(v))return '';
-  const p=S.permisosVenta.find(x=>x.dev?.id===v.id&&x.estado==='PENDIENTE'&&x.fecha===HOY&&x.dev.version===devVersion(v));
+  const p=vSolicitudes().find(x=>x.dev?.id===v.id&&x.estado==='PENDIENTE'&&x.fecha===HOY&&x.dev.version===devVersion(v));
   if(p)return vDueno()?vBoton('devRevisar','Revisar devolución',p.id):'<span class="hint">Devolución pendiente de autorización</span>';
   return vBoton('devAbrir',devDirecta(v)?'Devolver':'Solicitar devolución',v.id);
 }
@@ -290,16 +290,16 @@ function devRegistrar(v,m,r,permiso){
   if(v.credito)v.saldo=r.saldo;
   (v.devols||=[]).push(d);
   if(v.entrega&&v.lines.every((l,i)=>devCantidad(v,i)===l.q))delete v.entrega;
-  if(permiso)Object.assign(permiso,{estado:'USADO',resuelto:ahora(),devolucion:id});
+  if(permiso){vResolver(permiso,'USADO');permiso.devolucion=id}
   A.close();A.devVer({dataset:{id}});
 }
 const devPendiente=p=>p.dev&&p.estado==='PENDIENTE'&&p.fecha===HOY;
 function devSolicitudes(){
-  const L=S.permisosVenta.filter(devPendiente);
+  const L=vSolicitudes().filter(devPendiente);
   return L.length?`<section class="sec g1"><h2>Devoluciones por autorizar</h2>
     ${L.map(p=>`<div>${esc(vNombre(p.vendedor))} · ${p.hora} · ${vRegistro(p.dev.id)?.num} ${vBoton('devRevisar','Revisar devolución',p.id)}</div>`).join('')}</section>`:'';
 }
-const devPermiso=id=>S.permisosVenta.find(p=>p.id==id&&devPendiente(p));
+const devPermiso=id=>vSolicitudes().find(p=>p.id==id&&devPendiente(p));
 A.devRevisar=t=>{
   if(vDueno()&&devPermiso(t.dataset.id))S.modals.push({type:'devRevisar',id:t.dataset.id});
 };
@@ -315,7 +315,7 @@ M.devRevisar=m=>{
 A.devRechazar=()=>{
   const p=devPermiso(vModal().id);
   if(!vDueno()||!p)return;
-  Object.assign(p,{estado:'RECHAZADO',resuelto:ahora()});A.close();
+  vResolver(p,'RECHAZADO');A.close();
 };
 A.devAutorizar=()=>{
   const p=devPermiso(vModal().id);

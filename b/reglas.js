@@ -2,6 +2,8 @@
    Se carga en orden desde b-combinada.html; todos los archivos comparten el ámbito global. */
 /* ---------- reglas del modelo ---------- */
 const P=id=>S.prods.find(p=>p.id==id);
+const pvCredito=p=>p.limite===0?'solo al contado':p.dias+' días · '+(p.limite==null?'sin límite':'límite Bs '+fm(p.limite,0));
+const pvExcede=(p,deuda)=>p.limite!=null&&deuda>p.limite+.001;
 const PV=id=>S.provs.find(p=>p.id==id);
 const K=(pid,alm)=>pid+'-'+alm;
 const PA=(pid,alm=S.alm)=>S.pa[K(pid,alm)];
@@ -63,7 +65,7 @@ function decidir(b,alm,origen,doc,fecha){
   if(Math.abs(fin-pa.precio)<.001){if(Math.abs(sug-pa.precio)<.001)return null;const c={id:++S.seq.id,fecha,pid:b.p.id,alm,pA:pa.precio,pS:sug,origen,doc,estado:'MANTENIDO',prom:pa.prom,lotes:lt?.L};S.cps.push(c);return c}
   const c={id:++S.seq.id,fecha,pid:b.p.id,alm,pA:pa.precio,pS:fin,origen,doc,estado:'APLICADO',prom:pa.prom,lotes:lt?.L};pa.precio=fin;S.cps.push(c);return c;
 }
-const comboArma=(p,alm)=>p.comp.length?Math.min(...p.comp.map(c=>Math.floor((PA(c.pid,alm)?.stock||0)/Math.max(num(c.q),1e-9)))):0;
+const comboArma=(p,alm,disponible=(pid,a)=>PA(pid,a)?.stock||0)=>p.comp.length?Math.min(...p.comp.map(c=>Math.floor(disponible(c.pid,alm)/Math.max(num(c.q),1e-9)))):0;
 const comboCosto=(comp,alm)=>comp.reduce((a,c)=>a+(PA(c.pid,alm)?.prom||0)*num(c.q),0);
 const costoOf=(p,alm=S.alm)=>p.tipo==='KIT'?comboCosto(p.comp,alm):(PA(p.id,alm)?.prom||PA(p.id,alm)?.ref||0);
 const margenReal=(p,alm=S.alm)=>{const pa=PA(p.id,alm),c=costoOf(p,alm);return pa&&c>0&&pa.precio>0?r2((pa.precio/c-1)*100):(pa?.margen??p.margen)};
@@ -107,8 +109,8 @@ function revision(c,k){
   }
   if(c.totalDoc!==''&&c.totalDoc!=null){const d=num(c.totalDoc);out.push(Math.abs(d-k.total)<=.05?{s:'ok',t:'Cuadra con el total del documento'}:{s:'no',t:`No cuadra: el documento dice ${fm(d)} y la planilla suma ${fm(k.total)}`})}
   if(cred&&pv){const deuda=deudaProv(pv.id,self)+k.saldo;if(!ed&&num(c.anticipo)>k.total)out.push({s:'no',t:'El anticipo pasa el total'});
-    if(deuda>pv.limite+.001)out.push(c.okLim&&S.rol==='DUENO'?{s:'wa',t:`Pasa el límite de crédito (${fm(pv.limite)}): autorizado por el dueño`}:{s:'no',t:pv.limite?`Pasa el límite de crédito: quedaría debiendo ${fm(deuda)} de ${fm(pv.limite)}`:'Este proveedor no tiene crédito (límite 0)',lim:1});
-    else out.push({s:'ok',t:`Dentro del límite de crédito (${fm(deuda)} de ${fm(pv.limite)})`})}
+    if(pvExcede(pv,deuda))out.push(c.okLim&&S.rol==='DUENO'?{s:'wa',t:`Pasa el límite de crédito (${fm(pv.limite)}): autorizado por el dueño`}:{s:'no',t:pv.limite?`Pasa el límite de crédito: quedaría debiendo ${fm(deuda)} de ${fm(pv.limite)}`:'Este proveedor no tiene crédito (límite 0)',lim:1});
+    else if(pv.limite!=null)out.push({s:'ok',t:`Dentro del límite de crédito (${fm(deuda)} de ${fm(pv.limite)})`})}
   if(S.rol==='DUENO')Object.values(k.by).forEach(b=>{if(!b.qb||b.dir==='igual')return;if(b.dec.m==='OTRO'&&!(b.fin>0))out.push({s:'no',t:'Escribe el otro precio de '+b.p.n});else if(b.fin>0&&b.fin<b.prom-.001)out.push({s:'wa',t:`${b.p.n}: el precio (${fm(b.fin)}) queda por debajo del costo (${fm(b.prom)})`})});
   if(ed){
     if((c.motivo||'').trim().length<5)out.push({s:'no',t:'Escribe el motivo de la corrección'});

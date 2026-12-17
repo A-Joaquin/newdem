@@ -77,10 +77,10 @@ const FASES={
     for(const [n,td,nit,cel,dias,lim] of [['PLASTIRIEGO S.R.L.','NIT','1023456027','70711223','30','15000'],['RIEGO ANDINO IMPORTACIONES LTDA.','NIT','3145678012','76022334','45','20000'],['FERRETERÍA SAN MARTÍN','CI','4567890','79988776','15','3000'],['HIDRO SUR','NIT','2876543019','72233445','0','0']]){
       await clic('+ Nuevo');await elegir(campo('Documento'),td);
       const D=[...capa().querySelectorAll('input')].find(i=>i.dataset.b?.endsWith('.nit'));await escribir(D,nit);
-      await escribir('Razón social',n);await escribir('Celular',cel);await escribir('Días de crédito',dias);await escribir('Límite de crédito',lim);await clic('Guardar');
+      await escribir('Razón social',n);await escribir('Celular',cel);await clic('Crédito (opcional)');await escribir('Días de crédito',dias);await escribir('Límite de crédito',lim);await clic('Guardar');
     }
     ver(S.provs.filter(p=>!p.anon).length===4,'4 proveedores',S.provs.length);
-    ver(prov('HIDRO SUR')?.dias==0,'HIDRO SUR queda solo al contado');
+    ver(prov('HIDRO SUR')?.dias==0&&prov('HIDRO SUR').limite===0,'HIDRO SUR queda solo al contado');
   });
   await caso('I3','Producto con existencia que ya estaba (sin compra)',async()=>{
     await datosProducto({n:'Tubo PVC 1/2" × 6 m',categ:'TUBERÍA',linea:'Tubería PVC',marca:'Plastiforte',uni:'Pieza',ubic:'Estante A',min:'20',max:'200'});
@@ -434,7 +434,7 @@ nubeA:async()=>{
   });
   await caso('NV1','Equipo A vende a un cliente nuevo',async()=>{
     await menu('Ventas','Nueva venta');await clic('+ Nuevo cliente');
-    await escribir('Nombre','Cliente de prueba A');await clic('Guardar cliente');
+    await escribir('Nombre','Cliente de prueba A');await escribir('Celular','79990002');await clic('Guardar cliente');
     await clic('Tubo PVC 1/2" × 6 m');await escribir('P.U.','100');
     await clic('Realizar venta');await clic('Confirmar venta');await clic('Cerrar');
     await esperarSubida();
@@ -561,8 +561,11 @@ FASES[5]=async()=>{
     const st=stk(mang,2).stock;
     await clic('Realizar venta');ver(!S.modals.length&&stk(mang,2).stock===st,'Vendedor bloqueado');
     await clic('Pedir autorización');await usuario('Dueño');await menu('Inicio');await clic('Autorizar precio');
+    const permiso=S.permisosVenta.at(-1);
+    ver(permiso.estado==='AUTORIZADO'&&permiso.resPor==='DUENO'&&permiso.resFecha===HOY&&!!permiso.resuelto,'fecha, hora y dueño al autorizar');
     await usuario('Vendedor');await clic('Realizar venta');await clic('Confirmar venta');
     const v=S.ventas.at(-1);
+    ver(permiso.estado==='USADO'&&permiso.resPor==='VENDEDOR'&&permiso.resFecha===HOY,'quién usó el permiso y cuándo');
     ver(v.alm===2&&v.vendedor==='VENDEDOR'&&v.usuario==='VENDEDOR'&&stk(mang,2).stock===st-100,'venta autorizada de 100 m en Quillacollo');
     await clic('Cerrar');await clic('Lista de ventas');
     await marcarFila(v.num);const propia=botonVentas('Editar')?.disabled===false;
@@ -657,16 +660,25 @@ FASES[5]=async()=>{
     ver(venta(primera).cobros.length===1&&venta(primera).saldo===40,'Bs 100 menos 20 y 40');await clic('Cerrar');
   });
   await caso('V15','Clientes parecidos y Unir solo por el dueño',async()=>{
-    const antes=cliente().id;
+    const antes=cliente().id,docs=[...S.ventas,...S.cots,...S.cobros].filter(x=>x.cliente==antes);
+    const impresos=docs.map(x=>[x.nombre,x.cel]),deuda=()=>r2(S.ventas.reduce((s,v)=>s+(v.estado==='VIGENTE'?v.saldo||0:0),0)),saldo=deuda();
     await menu('Ventas','Clientes');await clic('+ Nuevo cliente');await escribir('Nombre','Riegos del Vale');
     ver(capa().innerText.includes(nombre),'aviso por una letra de diferencia');
     await escribir('Nombre','Riego Valle');await escribir('Documento','1234567012');
     ver(capa().innerText.includes(nombre),'aviso por NIT casi igual');
     await escribir('Límite de crédito','500');await clic('Guardar cliente');
-    await usuario('Vendedor');await marcarFila('Riego Valle');ver(!botonVentas('Unir'),'el vendedor no une clientes');
+    ver(capa().innerText.includes('¿Es alguno de estos?')&&!S.clientes.some(x=>x.n==='Riego Valle'),'pide revisar antes de guardar');
+    await clic('Es otra persona, crear igual');
+    await usuario('Vendedor');await marcarFila('Riego Valle');ver(!botonVentas('Unir')&&!botonVentas('Posibles repetidos'),'el vendedor no une clientes ni revisa repetidos');
     await usuario('Dueño');await accionVentas('Riego Valle','Unir');await elegir('Ficha que se quitará',nombre);await clic('Confirmar unión');
     const c=S.clientes.find(x=>x.n==='Riego Valle');
-    ver(!cliente()&&c.cel==='71234567'&&S.ventas.every(v=>v.cliente!=antes)&&venta(primera).cliente==c.id&&S.cobros.every(p=>p.cliente==c.id),'conserva celular y traslada ventas y cobros, incluso anulados');
+    ver(cliente()?.activo===false&&cliente().unido.a===c.id&&cliente().unido.ventas===docs.length&&cliente().unido.saldo===saldo&&cliente().unido.por==='DUENO'&&cliente().unido.fecha===HOY&&!!cliente().unido.hora,'ficha inactiva con historial de unión');
+    ver(!capa().querySelector('tr[data-p="vClientes"][data-id="'+antes+'"]')&&fila(c.n).innerText.includes(fm(saldo))&&deuda()===saldo,'solo la ficha activa con la misma deuda');
+    ver(docs.every((x,i)=>x.cliente==c.id&&x.nombre===impresos[i][0]&&x.cel===impresos[i][1]),'respeta los datos impresos al mover documentos');
+    await escribir('Buscar clientes','1234567011');
+    ver(fila(c.n)?.innerText.includes('(unido desde Cód. '+antes+')'),'el NIT anterior lleva a la ficha que quedó');
+    await escribir('Buscar clientes','');
+    ver(c.cel==='71234567'&&S.ventas.every(v=>v.cliente!=antes)&&venta(primera).cliente==c.id&&S.cobros.every(p=>p.cliente==c.id),'conserva celular y traslada ventas y cobros, incluso anulados');
   });
 
   let original,pendiente,contado,financiada;
@@ -727,7 +739,8 @@ FASES[5]=async()=>{
     await escribir('Motivo de devolución','Sobraron dos tubos');await elegir('Reembolso','QR');await clic('Pedir autorización');
     ver(!contado.devols&&stk(tubo).stock===st,'el vendedor solo solicita');
     await usuario('Dueño');await menu('Inicio');await clic('Revisar devolución');await clic('Autorizar y registrar');
-    const d=contado.devols[0];
+    const d=contado.devols[0],permiso=S.permisosVenta.at(-1);
+    ver(permiso.estado==='USADO'&&permiso.resPor==='DUENO'&&permiso.resFecha===HOY,'devolución autorizada y registrada por el dueño');
     ver(d.met==='QR'&&d.dinero===150&&stk(tubo).stock===st+2&&S.movs.length===m+1&&S.movs.at(-1).doc===d.num,'un movimiento y reembolso con descuento prorrateado');
     ver(S.modals.at(-1)?.type==='pdf'&&/NOTA DE DEVOLUCIÓN/.test(capa().innerText)&&capa().querySelector('.pv-page .pdf'),'nota en el visor');await clic('Cerrar');
   });
@@ -773,6 +786,65 @@ FASES[5]=async()=>{
     ver(stk(peg).stock===st-1&&S.movs.length===m+2&&lotes.find(l=>l.num==='P-2610').disp===5&&lotes.find(l=>l.num==='P-2611').disp===10,'tres salidas y dos entradas en los lotes originales');
     await usuario('Dueño');await menu('Ventas','Nueva venta');await clic('Reglas de venta');
     await marcar('El Vendedor puede devolver',false);await clic('Guardar');
+  });
+  await caso('V34','Vence primero o entró primero según Reglas',async()=>{
+    const peg='Pegamento PVC 1/4 gal';
+    await nuevaCompra({prov:'FERRETERÍA SAN MARTÍN',doc:'Nota de venta',nc:'9340',L:[[peg,'4','37,50',{lote:'P-CORTO',venc:'2026-12-31'}]]});
+    await confirmar();await clic('Cerrar');
+    const vender=async()=>{
+      await clic(peg);await clic('Realizar venta');await clic('Confirmar venta');await clic('Cerrar');
+      return S.ventas.at(-1).salidas[0].lote;
+    };
+    await menu('Ventas','Nueva venta');
+    const lote=n=>S.lotes.find(l=>l.num===n&&l.alm===1);
+    ver(lote('P-CORTO').fecha>lote('P-2610').fecha&&await vender()==='P-CORTO','por defecto sale el más próximo a vencer aunque llegó después');
+    await clic('Reglas de venta');await elegir('Salida de lotes','Entró primero');await clic('Guardar');
+    ver(await vender()==='P-2610'&&lote('P-CORTO').disp===3,'con PEPS sale el de ingreso más antiguo');
+    await clic('Reglas de venta');await elegir('Salida de lotes','Vence primero');await clic('Guardar');
+  });
+  await caso('V35','NIT único en venta, alta completa y edición',async()=>{
+    const n=S.clientes.length,c=S.clientes.find(x=>x.n==='Riego Valle');
+    await menu('Ventas','Nueva venta');await escribir('Buscar cliente','1234567012');await clic('+ Nuevo cliente');
+    ver(campo('NIT o CI').value===c.nit,'la búsqueda se copia al documento');
+    await escribir('Nombre','Otro negocio');await escribir('NIT o CI','123.456 7012');await clic('Guardar cliente');
+    ver(S.clientes.length===n&&capa().innerText.includes(c.n),'bloquea el mismo documento con puntos y espacios');
+    await clic('Usar este cliente');ver(S.vf.cliente==c.id,'selecciona al cliente existente');await clic('Restablecer');
+    await menu('Ventas','Clientes');await clic('+ Nuevo cliente');await escribir('Nombre','Otro negocio');
+    await escribir('Documento',c.nit);await clic('Guardar cliente');await clic('Abrir su ficha');
+    ver(campo('Nombre').value===c.n&&S.clientes.length===n,'abre la ficha del titular');await clic('Volver');
+    await accionVentas('Juana Rojas','Editar');await escribir('Documento',c.nit);await clic('Guardar cliente');
+    ver(!!buscar('button','Abrir su ficha')&&!S.clientes.find(x=>x.n==='Juana Rojas').nit,'tampoco se permite al editar');await clic('Volver');
+  });
+  await caso('V36','Vínculo con el proveedor en ambas fichas',async()=>{
+    const p=prov('PLASTIRIEGO S.R.L.');
+    await menu('Ventas','Clientes');await clic('+ Nuevo cliente');await escribir('Documento',p.nit);
+    ver(capa().innerText.includes('Este NIT es del proveedor '+p.n)&&campo('Nombre').value===p.n&&campo('Razón social').value===p.n&&campo('Celular').value===p.cel,'avisa y completa los campos vacíos');
+    await clic('Guardar cliente');ver(S.clientes.some(c=>c.prov===p.id&&c.nit===p.nit),'queda vinculado');
+    await accionVentas(p.n,'Editar');ver(capa().innerText.includes('También es proveedor: '+p.n),'ficha de cliente');await clic('Volver');
+    await menu('Compras','Proveedores');await marcarFila(p.n);await clic('Editar');
+    ver(capa().innerText.includes('También es cliente: '+p.n),'ficha de proveedor');await clic('Cerrar');
+  });
+  await caso('V37','Buscar, usar o crear un cliente parecido',async()=>{
+    const n=S.clientes.length,juana=S.clientes.find(c=>c.n==='Juana Rojas');
+    await menu('Ventas','Nueva venta');await escribir('Buscar cliente',juana.cel);
+    ver(!!buscar('[data-a="vElegirCliente"]',juana.n),'encuentra por celular');
+    await clic('+ Nuevo cliente');ver(campo('Celular').value===juana.cel,'ocho dígitos completan el celular');
+    await escribir('Nombre','Tienda de Juana');await clic('Guardar cliente');
+    ver(capa().innerText.includes('Este celular es de Juana Rojas.'),'aviso de celular compartido');
+    await clic('Usar este');ver(S.clientes.length===n&&S.vf.cliente==juana.id,'usar no crea otra ficha');
+    await escribir('Buscar cliente','JUÁNA  ROJAS.');await clic('+ Nuevo cliente');await clic('Guardar cliente');
+    ver(S.toast.includes('Escribe el celular o el NIT/CI')&&S.clientes.length===n,'sin celular ni documento no se guarda');
+    await escribir('Celular','79990001');await clic('Guardar cliente');
+    ver(capa().innerText.includes('¿Es alguno de estos?')&&capa().innerText.includes(juana.n),'ignora espacios, tildes, mayúsculas y puntos');
+    await clic('Es otra persona, crear igual');const otra=S.clientes.at(-1);
+    ver(S.clientes.length===n+1&&otra.creado===HOY&&otra.por==='DUENO'&&S.vf.cliente==otra.id,'crea con fecha y usuario');
+    await clic('Restablecer');await menu('Inicio');await clic('Clientes nuevos parecidos a otros');
+    ver(capa().innerText.includes(juana.n)&&!!buscar('button','Unir'),'Inicio abre los grupos del dueño');await clic('Cerrar');
+  });
+  await caso('V38','Dejar una solicitud pendiente para la fase 6',async()=>{
+    await usuario('Vendedor');await menu('Ventas','Nueva venta');await elegir(document.querySelector('#top [data-b="vOperador"]'),'Rosa');
+    await clic(tubo);await escribir('P.U.','1');await clic('Pedir autorización');
+    ver(S.permisosVenta.at(-1).estado==='PENDIENTE','queda pendiente de precio');await clic('Restablecer');await usuario('Dueño');
   });
 };
 /* Sexta jornada · 8 de enero, con los créditos del 16 de diciembre. */
@@ -855,12 +927,12 @@ FASES[6]=async()=>{
     await pestañaVentas('Vigentes');
     await menu('Ventas','Clientes');const c=S.clientes.find(x=>x.n===nombre);
     const clientes=await excel('Descargar Excel');
-    ver(clientes.F.length===S.clientes.length&&clientes.H.includes('Última compra'),'Excel de clientes');
+    ver(clientes.F.length===S.clientes.filter(x=>x.activo!==false).length&&clientes.H.includes('Última compra'),'Excel de clientes');
     await accionVentas(nombre,'Ventas');
     ver(S.view==='ventas'&&capa().innerText.includes('Cliente · '+nombre)&&filas().length===V.filter(v=>v.cliente==c.id).length,'ventas del cliente desde su ficha');
     await clic('Ver todos los clientes');ver(filas().length===V.length,'vuelve a la lista completa');
     await menu('Ventas','Cuentas por cobrar');await elegir('Saldo','Todos');
-    const k=await excel('Descargar Excel');ver(k.n==='cuentas-por-cobrar'&&k.F.length===S.clientes.length&&k.H.includes('Días de mora'),'Excel de cuentas por cobrar');
+    const k=await excel('Descargar Excel');ver(k.n==='cuentas-por-cobrar'&&k.F.length===S.clientes.filter(x=>x.activo!==false).length&&k.H.includes('Días de mora'),'Excel de cuentas por cobrar');
     await elegir('Saldo','Con saldo');
     await pestañaVentas('Transacciones');await elegir('Cliente',nombre);
     const trans=await excel('Descargar Excel'),creditos=V.filter(v=>v.credito&&v.cliente==c.id);
@@ -901,5 +973,43 @@ FASES[6]=async()=>{
     await menu('Ventas','Ventas');await elegir('Fechas','Todas las fechas');const caja=()=>capa().querySelector('.vl-scroll');caja().scrollTop=150;caja().scrollLeft=120;const y=caja().scrollTop,x=caja().scrollLeft;
     await clic('Ancho de columnas');const y1=caja().scrollTop,x1=caja().scrollLeft;await clic('Listo');
     ver(y>0&&y1===y&&x1===x&&caja().scrollTop===y&&caja().scrollLeft===x,'al editar y terminar se queda en la misma fila',[y,x,y1,x1,caja().scrollTop,caja().scrollLeft].join(' '));
+  });
+  await caso('V39','Solicitud vencida, sin autorización ni venta',async()=>{
+    await menu('Inicio');
+    const p=S.permisosVenta.at(-1),n=S.ventas.length;
+    ver(p.fecha<HOY&&p.estado==='VENCIDO'&&p.resFecha===HOY&&p.resPor===''&&!buscar('button','Autorizar precio'),'vence al abrir Inicio y no se puede autorizar');
+    const resumen=buscar('summary','Solicitudes vencidas');resumen.click();await nap();
+    ver(resumen.parentElement.innerText.includes('Vencida · '+fd(p.fecha)),'muestra la solicitud vencida');
+    await usuario('Vendedor');await menu('Ventas','Nueva venta');await clic('Tubo PVC 1/2" × 6 m');await escribir('P.U.','1');await clic('Realizar venta');
+    ver(!S.modals.length&&S.ventas.length===n&&!!buscar('button','Pedir autorización'),'el vendedor debe volver a pedirla');
+    await clic('Pedir autorización');await usuario('Dueño');await menu('Inicio');await clic('Rechazar');
+    const nueva=S.permisosVenta.at(-1);
+    ver(nueva.id!==p.id&&nueva.estado==='RECHAZADO'&&nueva.resFecha===HOY&&nueva.resPor==='DUENO','rechazo de la nueva solicitud con fecha y usuario');
+    await menu('Ventas','Nueva venta');await clic('Restablecer');
+  });
+  await caso('V40','No completar una venta con stock vencido',async()=>{
+    const peg='Pegamento PVC 1/4 gal',n=S.ventas.length,stock=stk(peg).stock;
+    await menu('Ventas','Nueva venta');await clic(peg);await escribir('Cant.',String(stock));await clic('Realizar venta');
+    ver(!S.modals.length&&S.ventas.length===n&&stk(peg).stock===stock&&S.toast.includes('P-CORTO venció el 31/12/2026'),'indica el lote y la fecha sin descontar nada');
+    await clic('Restablecer');
+  });
+  await caso('V41','Compras del almacenero sin límite y con tope de Bs 100',async()=>{
+    await menu('Compras','Proveedores');
+    for(const [n,nit,lim] of [['RIEGO VALLE','123.456 7012',null],['ACCESORIOS ORIENTE','8346081297',100]]){
+      await clic('+ Nuevo');await escribir('Número de documento',nit);await escribir('Razón social',n);
+      if(lim===null)ver(capa().innerText.includes('Este NIT es del cliente '+nombre),'el proveedor reconoce el documento del cliente');
+      if(lim){await clic('Crédito (opcional)');await escribir('Límite de crédito',String(lim))}
+      await clic('Guardar');ver(prov(n)?.limite===lim,'límite de '+n);
+    }
+    ver(S.clientes.find(c=>c.n===nombre).prov===prov('RIEGO VALLE').id,'guarda el vínculo también desde Proveedores');
+    await usuario('Almacenero');
+    const comprar=(prov,nc)=>nuevaCompra({prov,nc,credito:1,L:[['Pegamento PVC 1/4 gal','4','37,50',{lote:'L-'+nc,venc:'2028-02-01'}]]});
+    await comprar('RIEGO VALLE','9411');
+    ver(!/Dentro del límite|Pasa el límite|autorizar pasar/i.test(capa().innerText),'sin aviso de límite');
+    await confirmar();await clic('Cerrar');
+    ver(S.compras.some(c=>c.nc==='9411'&&c.saldo===150&&c.estado==='VIGENTE'),'registra Bs 150 a crédito sin pedir al dueño');
+    await comprar('ACCESORIOS ORIENTE','9412');
+    ver(/Pasa el límite de crédito/.test(capa().innerText)&&buscar('button','Revisar y confirmar')?.disabled&&!S.compras.some(c=>c.nc==='9412'),'no puede confirmar Bs 150 con tope de Bs 100');
+    await menu('Inicio');await clic('Descartar cambios');await usuario('Dueño');
   });
 };

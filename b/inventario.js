@@ -13,14 +13,14 @@ V.inventario=()=>{
       S.movs.filter(m=>m.pid===p.id&&m.alm===al&&m.q>0&&!['ANULACION','ANU_VENTA','EDIT_VENTA','DEV_VENTA'].includes(m.tipo)).reverse().forEach(m=>{const qd=Math.min(m.q,left);left-=qd;const lt=p.lote?S.lotes.find(l=>l.pid===p.id&&l.alm===al&&l.doc===m.doc):null;R.push({m,p,quedan:lt?lt.disp:qd,lt})})});
     R.sort((a,b)=>a.m.fecha<b.m.fecha?1:a.m.fecha>b.m.fecha?-1:b.m.id-a.m.id);
     const L=R.filter(r=>!v.lsal||r.quedan>0),tot=L.reduce((a,r)=>a+r.quedan*r.m.costo,0);
-    const nota=`<p class="note info" style="margin-top:0"><b>Lote = cada vez que entra mercadería</b> (una compra o una existencia): cuánto entró, a qué costo y cuánto queda. Lo que se vende sale primero de los lotes más antiguos. Si el producto maneja vencimiento, se ve también el lote del fabricante y cuándo vence.</p>`;
+    const nota=`<p class="note info" style="margin-top:0"><b>Lote = cada vez que entra mercadería</b> (una compra o una existencia): cuánto entró, a qué costo y cuánto queda. En la venta sale primero el lote que ${vReglas().salidaLotes==='PEPS'?'entró primero':'vence antes'}. Los vencidos no se venden. Si el producto maneja vencimiento, se ve también el lote del fabricante y cuándo vence.</p>`;
     if(v.lver==='prov')return head+nota+ltPorProveedor(L,tot);
     const cab=`<thead><tr><th class="r">N°</th><th>Ingreso</th><th>Código</th><th>Producto</th><th>Origen</th><th>Proveedor</th><th>Lote fab. · vence</th><th class="r">Entró</th><th class="r">Quedan</th><th class="r">Costo c/u</th><th class="r">Valor que queda</th><th>Estado</th></tr></thead>`;
     const pie=`<tfoot><tr><td colspan="10">Valor de lo que queda (a su costo de entrada)</td><td class="r">${fm(tot)}</td><td></td></tr></tfoot>`;
     let cuerpo;
     if(v.lver==='prod'){const G=new Map();L.forEach(r=>{if(!G.has(r.p.id))G.set(r.p.id,[]);G.get(r.p.id).push(r)});
       let j=0;cuerpo=[...G.values()].sort((a,b)=>a[0].p.n.localeCompare(b[0].p.n,'es')).map(g=>{const p=g[0].p,q=g.reduce((a,r)=>a+r.quedan,0),val=g.reduce((a,r)=>a+r.quedan*r.m.costo,0);
-        g=g.slice().reverse();const prox=g.find(r=>r.quedan>0);
+        g=g.slice().reverse();const orden=vOrdenLotes();g.sort((a,b)=>orden(a.lt||a.m,b.lt||b.m));const prox=g.find(r=>r.quedan>0&&!vVencido(r.lt));
         return `<tr class="grp"><td colspan="8"><span class="mono">${p.cod}</span> ${esc(p.n)} <span class="hint">· ${sN(g.length,'lote')} · del más antiguo al más nuevo</span></td><td class="r">${fq(q)} ${esc(uab(p.uni))}</td><td></td><td class="r">${fm(val)}</td><td></td></tr>${g.map(r=>ltFila(r,++j,r===prox)).join('')}`}).join('')}
     else cuerpo=L.map((r,j)=>ltFila(r,j+1)).join('');
     return head+nota+`<div class="scroll"><table class="tbl stack">${cab}<tbody>${cuerpo||'<tr><td colspan="12" class="empty">Sin lotes con esos filtros.</td></tr>'}</tbody>${pie}</table></div>`}

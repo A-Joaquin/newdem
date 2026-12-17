@@ -52,7 +52,7 @@ FASES[20]=async()=>{
   await caso('F2','Proveedor nuevo con crédito',async()=>{
     await menu('Compras','Proveedores');await clic('+ Nuevo');await elegir(campo('Documento'),'NIT');
     await escribir([...capa().querySelectorAll('input')].find(i=>i.dataset.b?.endsWith('.nit')),'5551112019');
-    await escribir('Razón social','AGUA VIVA');await escribir('Celular','70000111');await escribir('Días de crédito','30');await escribir('Límite de crédito','5000');await clic('Guardar');
+    await escribir('Razón social','AGUA VIVA');await escribir('Celular','70000111');await clic('Crédito (opcional)');await escribir('Días de crédito','30');await escribir('Límite de crédito','5000');await clic('Guardar');
     ver(prov('AGUA VIVA')?.dias==30&&!!fila('AGUA VIVA'),'AGUA VIVA con 30 días de crédito');
   });
   await caso('F3','Compra a crédito con anticipo',async()=>{
@@ -73,7 +73,12 @@ FASES[20]=async()=>{
   });
   await caso('F5','El vendedor da de alta un cliente y el dueño le da crédito',async()=>{
     await usuario('Vendedor');await menu('Ventas','Clientes');await clic('+ Nuevo cliente');
-    await escribir('Nombre',cli);await elegir('Tipo de documento','CI');await escribir('Documento','7654321');await escribir('Celular','76543210');await clic('Guardar cliente');
+    await escribir('Nombre',cli);await elegir('Tipo de documento','CI');await escribir('Documento','7654321');const otro=S.clientes.find(c=>c.activo!==false&&String(c.cel).replace(/\D/g,'').endsWith('76543210'));
+    await escribir('Celular','76543210');await clic('Guardar cliente');
+    if(otro){
+      ver(document.body.textContent.includes('Este celular es de '+otro.n)&&!S.clientes.find(c=>c.n===cli),'mismo celular que '+otro.n+': pregunta antes de crear');
+      await clic('Es otra persona, crear igual');
+    }
     ver(!!S.clientes.find(c=>c.n===cli),'cliente guardado por el vendedor');
     await usuario('Dueño');await menu('Ventas','Clientes');await accionVentas(cli,'Editar');
     await escribir('Límite de crédito','1000');await escribir('Días de crédito','15');await clic('Guardar cliente');

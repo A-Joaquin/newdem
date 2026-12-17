@@ -21,7 +21,7 @@ CNAV.push(['ven','Ventas',[['ventas','Ventas'],['venta','Nueva venta',1],['cotiz
 const cVenCuentas=()=>({
   entregar:S.ventas.filter(v=>v.estado==='VIGENTE'&&v.entrega).length,
   cot:S.cots.filter(c=>cotEstado(c)==='Vigente'&&c.venc<=addD(HOY,3)).length,
-  mora:S.clientes.filter(c=>[...(c.iniciales||[]),...S.ventas.filter(v=>v.cliente==c.id&&v.estado==='VIGENTE'&&v.credito)].some(v=>crMora(v)>0)).length});
+  mora:vActivos().filter(c=>[...(c.iniciales||[]),...S.ventas.filter(v=>v.cliente==c.id&&v.estado==='VIGENTE'&&v.credito)].some(v=>crMora(v)>0)).length});
 {const n0=navOn;navOn=k=>{const v=S.view,cot=v==='venta'&&!!S.vf?.cot&&!S.vf.cot.id;
   if(k==='venta')return v==='venta'&&!cot;if(k==='cotiz:nueva')return cot;if(k==='venta:reglas'||k==='clientes:nuevo')return false;
   if(k==='cxc:pagos')return v==='cxc'&&S.cr?.tab==='pagos';if(k==='cxc')return (v==='cxc'&&S.cr?.tab!=='pagos');return n0(k)}}

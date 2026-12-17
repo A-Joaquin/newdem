@@ -28,7 +28,7 @@ function crAgrupar(clientes){
   const ventas=porCliente(S.ventas),cobros=porCliente(S.cobros);
   return clientes.map(c=>crCuenta(c,ventas.get(String(c.id))||[],cobros.get(String(c.id))||[]));
 }
-const crCuentas=()=>crAgrupar(S.clientes).sort((a,b)=>b.dias-a.dias||b.vencido-a.vencido||b.saldo-a.saldo);
+const crCuentas=()=>crAgrupar(vActivos()).sort((a,b)=>b.dias-a.dias||b.vencido-a.vencido||b.saldo-a.saldo);
 function crResumen(c,{saldo,dias}=crCuenta(c)){
   return `Saldo Bs ${fm(saldo)} · Límite Bs ${fm(vLimite(c))} · ${sN(vDias(c),'día')}
     ${dias?`<span class="ch down">${sN(dias,'día')} de mora</span>`:''}`;
@@ -70,44 +70,128 @@ function crSimilar(a,b){
   return a.slice(i+1)===b.slice(i+1)||a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2);
 }
 const crNombre=s=>norm(s).replace(/[^a-z0-9]/g,'');
-const crCoincide=(c,d)=>crSimilar(crNombre(c.n),crNombre(d.n))||crSimilar(crNombre(c.nit),crNombre(d.nit))||crSimilar(celD(c.cel),celD(d.cel));
-const crIdentidad=(c={})=>[c.n,c.nit,c.cel].filter(Boolean).join(' · ');
-function crParecidos(d){
-  const L=S.clientes.filter(c=>c.id!==d.id&&crCoincide(c,d));
-  return L.length?`<div class="note"><b>Clientes parecidos</b>${L.map(c=>`<div class="v-flex">${esc(crIdentidad(c))}
-    ${!d.id?vBoton('crUsar','Usar existente',c.id):''}</div>`).join('')}</div>`:'';
+const crNit=s=>String(s??'').toUpperCase().replace(/[^\p{L}\p{N}]/gu,'');
+const crClaves=c=>[crNombre(c.n),crNit(c.nit),celD(c.cel)];
+function crCoincide(c,d,a=crClaves(c),b=crClaves(d)){
+  return a.some((x,i)=>crSimilar(x,b[i]));
 }
+const crIdentidad=(c={})=>[c.n,c.nit,c.cel].filter(Boolean).join(' · ');
+const crPorNit=(nit,id)=>{
+  const k=crNit(nit);
+  return k&&vActivos().find(c=>c.id!==id&&crNit(c.nit)===k);
+};
+const crProveedor=nit=>{
+  const k=crNit(nit);
+  return k&&PVS().find(p=>crNit(p.nit)===k);
+};
+function crParecidos(d){
+  const claves=crClaves(d);
+  return vActivos().filter(c=>c.id!==d.id&&crCoincide(c,d,crClaves(c),claves));
+}
+function crAviso(m,confirmar=false){
+  const {d,rapida}=m,otro=crPorNit(d.nit,d.id);
+  if(otro)return `<div class="note v-error" role="alert">Este NIT o CI es de <b>${esc(otro.n)}</b>. ${vBoton('crUsar',rapida?'Usar este cliente':'Abrir su ficha',otro.id)}</div>`;
+  const L=crParecidos(d),cel=celD(d.cel);
+  return L.length?`<div class="note wait">${confirmar?'':'<b>Clientes parecidos</b>'}${L.map(c=>`<div class="v-flex">
+    <span>${cel&&cel===celD(c.cel)?`<b class="cq-vx">Este celular es de ${esc(c.n)}.</b><br>`:''}${esc(crIdentidad(c))}</span>
+    ${d.id?'':vBoton('crUsar','Usar este',c.id)}</div>`).join('')}</div>`:'';
+}
+M.crRevisar=m=>({title:'¿Es alguno de estos?',body:crAviso(m,true),
+  foot:vBoton('close','Volver')+(crPorNit(m.d.nit)?'':vBoton('crCrear','Es otra persona, crear igual'))});
+A.crCrear=()=>{A.close();vGuardarCliente(true)};
 A.crUsar=t=>{
   const c=vCliente(t.dataset.id);
   if(!c)return;
-  if(vModal().rapida){S.vf.cliente=String(c.id);ON.vCliente()}
-  else S.vCliQ=c.n;
-  A.close();
+  if(vModal().type==='crRevisar')A.close();
+  const m=S.modals.pop();
+  if(m.rapida){S.vf.cliente=String(c.id);ON.vCliente()}
+  else if(crPorNit(m.d.nit,m.d.id))A.vFicha(t);
+  else{S.vCliQ=c.n;S.vClientes={sel:String(c.id)}}
 };
+
+// El código o documento anterior sigue encontrando la ficha, incluso después de otra unión.
+function crBusqueda(q){
+  const unidos=new Map(),k=crNit(q),nombre=crNombre(q);
+  if(k)for(const d of S.clientes){
+    if(d.activo!==false||!d.unido||String(d.id)!==k&&crNit(d.nit)!==k)continue;
+    let c=d;
+    const vistos=new Set();
+    while(c?.activo===false&&c.unido&&!vistos.has(c.id)){
+      vistos.add(c.id);c=S.clientes.find(x=>x.id==c.unido.a);
+    }
+    if(c&&c.activo!==false)unidos.set(c.id,'(unido desde Cód. '+d.id+')');
+  }
+  return {nota:c=>unidos.get(c.id),incluye:c=>unidos.has(c.id)||vlTexto(q,vlDatos(c))||
+    !!k&&(crNit(c.nit).includes(k)||celD(c.cel).includes(k))||!!nombre&&crNombre(c.n).includes(nombre)};
+}
+// Una diferencia o transposición deja una clave común al quitar a lo sumo una letra.
+function crGrupos(){
+  const grupos=[],indice=new Map(),grupo=new Map();
+  for(const c of vActivos()){
+    const claves=crClaves(c),candidatos=new Set(),g=new Set([c]);
+    grupo.set(c,g);
+    claves.forEach((s,i)=>{
+      if(!s)return;
+      const variantes=new Set([s]);
+      if(s.length>=5)for(let j=0;j<s.length;j++)variantes.add(s.slice(0,j)+s.slice(j+1));
+      for(const v of variantes){
+        const k=i+'|'+v;
+        if(!indice.has(k))indice.set(k,[]);
+        const lista=indice.get(k);
+        for(const d of lista)candidatos.add(d);
+        lista.push(c);
+      }
+    });
+    for(const d of candidatos){
+      const anterior=grupo.get(d);
+      if(anterior===g||!crCoincide(c,d,claves))continue;
+      for(const x of anterior){g.add(x);grupo.set(x,g)}
+    }
+  }
+  for(const g of new Set(grupo.values()))if(g.size>1)grupos.push([...g]);
+  return grupos;
+}
+function crNuevos(){
+  const desde=addD(HOY,-6),L=vActivos(),recientes=L.filter(c=>c.creado>=desde&&c.creado<=HOY);
+  if(!recientes.length)return 0;
+  const claves=new Map(L.map(c=>[c,crClaves(c)]));
+  return recientes.filter(c=>L.some(d=>d!==c&&crCoincide(c,d,claves.get(c),claves.get(d)))).length;
+}
+A.crRepetidos=()=>{if(vDueno())S.modals.push({type:'crRepetidos'})};
+M.crRepetidos=()=>({title:'Posibles repetidos',body:crGrupos().map(G=>`<section class="sec g1">${G.map(c=>{
+  const d=G.find(x=>x!==c&&crCoincide(c,x));
+  return `<div class="v-flex"><span>Cód. ${c.id} · ${esc(crIdentidad(c))}</span>
+    <button class="btn sm" data-a="crUnir" data-id="${c.id}" data-otro="${d.id}">Unir</button></div>`;
+}).join('')}</section>`).join('')||'No hay clientes parecidos.',foot:vBoton('close','Cerrar')});
 A.crUnir=t=>{
   const c=vCliente(t.dataset.id);
   if(!c||!vDueno())return;
-  const otro=S.clientes.find(d=>d!==c&&crCoincide(c,d));
+  const otro=vCliente(t.dataset.otro)||crParecidos(c)[0];
   S.modals.push({type:'crUnir',id:c.id,otro:otro?.id||''});
 };
 M.crUnir=m=>{
   const c=vCliente(m.id),d=vCliente(m.otro);
   return {title:'Unir clientes',body:`<div class="g1"><b>Se conserva · ${esc(crIdentidad(c))}</b>${crResumen(c)}
-    ${F('Ficha que se quitará',`<select data-b="modals.${S.modals.indexOf(m)}.otro">${opts(S.clientes.filter(x=>x!==c).map(x=>[x.id,crIdentidad(x)]),m.otro,'Elige el duplicado')}</select>`)}
+    ${F('Ficha que se quitará',`<select data-b="modals.${S.modals.indexOf(m)}.otro">${opts(vActivos().filter(x=>x!==c).map(x=>[x.id,crIdentidad(x)]),m.otro,'Elige el duplicado')}</select>`)}
     ${d?`<p>${crResumen(d)}</p><p>Las ventas, las cotizaciones y los cobros pasarán a ${esc(c.n)}. Se mantienen sus condiciones de crédito. Saldo conjunto <b>Bs ${fm(crCuenta(c).saldo+crCuenta(d).saldo)}</b>.</p>`:''}</div>`,
     foot:vPie('crUnirDo','Confirmar unión')};
 };
 A.crUnirDo=()=>{
   const m=vModal(),c=vCliente(m.id),d=vCliente(m.otro);
   if(!vDueno()||!c||!d||d===c)return toast('Elige dos clientes distintos.');
+  const saldo=crCuenta(d).saldo;
+  let ventas=0;
   for(const k of ['cel','tel','dir','correo','razon'])if(!c[k]&&d[k])c[k]=d[k];
   if(!c.nit&&d.nit){c.nit=d.nit;c.tipo=d.tipo}
-  if(d.iniciales)c.iniciales=[...(c.iniciales||[]),...d.iniciales];
+  if(!c.prov&&d.prov)c.prov=d.prov;
+  if(d.iniciales){c.iniciales=[...(c.iniciales||[]),...d.iniciales];delete d.iniciales}
   for(const x of [...S.ventas,...S.cots,...S.cobros])if(x.cliente==d.id){
-    x.cliente=String(c.id);x.nombre=c.n;x.cel=c.cel||'';
+    x.cliente=String(c.id);ventas++;
   }
   for(const f of [S.vf,...Object.values(S.vCarros||{})])if(f?.cliente==d.id)f.cliente=String(c.id);
-  S.clientes.splice(S.clientes.indexOf(d),1);
+  d.activo=false;
+  d.unido={a:c.id,fecha:HOY,hora:ahora(),por:vUsuario(),ventas,saldo};
+  for(const g of [S.vLista,S.cotLista])if(g?.cliente==d.id)g.cliente=String(c.id);
   S.vCliQ='';S.cr=null;A.close();toast('Clientes unidos.');
 };
 
@@ -132,7 +216,10 @@ const crNumFact=v=>v?.nf||(v?.factura?'Pendiente':'—');
 const crEstadoVenta=v=>!v.saldo?'Pagada':crMora(v)?'Vencida':'Pendiente';
 const crFuncionarios=(g,v)=>v&&(!g.vendedor||v.vendedor===g.vendedor)&&(!g.alm||v.alm==g.alm);
 function crFiltradas(g){
-  if(g.tab==='cuentas')return crCuentas().filter(x=>crSituacion(g,x)&&vlTexto(g.q,vlDatos(x.c)));
+  if(g.tab==='cuentas'){
+    const b=crBusqueda(g.q);
+    return crCuentas().filter(x=>crSituacion(g,x)&&b.incluye(x.c)).map(x=>({...x,nota:b.nota(x.c)}));
+  }
   if(g.tab==='trans')return S.ventas.filter(v=>v.estado==='VIGENTE'&&v.credito&&vlFecha(g,v.fecha)&&crSituacion(g,v)&&
     crFuncionarios(g,v)&&(!g.usuario||g.usuario===v.usuario)&&(!g.cliente||v.cliente==g.cliente)&&
     (!g.q||vlTexto(g.q,[...vlDocumento(v),v.nf,fd(v.venc),crEstadoVenta(v)]))).sort(crOrden).reverse();
@@ -164,7 +251,7 @@ const crAccionesPago=p=>vlBot('crVer','Ver recibo',p?.id)+vlBot('crAnular','Anul
 function crLista(g,L){
   return `<div class="cq-res">Saldo <b>Bs ${fm(crSuma(L))}</b><span class="cq-vx">Vencido <b>Bs ${fm(crSuma(L,'vencido'))}</b></span></div>`+
     vlTabla(['Código','Cliente','Razón social','NIT/CI','Dirección','Celular','#Límite Bs · plazo','#Saldo Bs','#Vencido Bs','Días de mora','Último cobro','Ver'],
-      L.map(({c,saldo,vencido,dias,ultimo})=>vlFila('cr',g,c,vlTd(c.id)+vlTd('<b>'+esc(c.n)+'</b>')+vlTd(esc(c.razon))+vlTd(esc(c.nit))+
+      L.map(({c,saldo,vencido,dias,ultimo,nota})=>vlFila('cr',g,c,vlTd(c.id+vlNota(nota))+vlTd('<b>'+esc(c.n)+'</b>')+vlTd(esc(c.razon))+vlTd(esc(c.nit))+
         vlTd(esc(c.dir))+vlTd(esc(c.cel))+vlLimite(c)+vlTd('<b>'+fm(saldo)+'</b>','r')+vlBs(vencido)+
         vlTd(dias?`<span class="ch down">${sN(dias,'día')}</span>`:'—')+vlTd(fd(ultimo))+vlOjo('crDetalle',c))));
 }
