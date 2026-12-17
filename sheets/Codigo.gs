@@ -8,7 +8,7 @@
    Nada se borra de verdad: un registro quitado queda con «borrado = SÍ», así los otros equipos se enteran.
    Las fotos (data:image) se guardan como archivos en la carpeta de Drive «Riego gestión · fotos» y en el JSON queda su enlace.
    Permisos: solo ESTA hoja de cálculo (@OnlyCurrentDoc). Con appsscript.json, además solo los archivos de Drive que este
-   código crea (las fotos). Sin appsscript.json igual funciona: las fotos se quedan dentro de la hoja. */
+   código crea (las fotos). Para WhatsApp se permite conectar con el servicio externo. */
 
 const COLS = {
   clientes: 'Clientes', ventas: 'Ventas', cots: 'Cotizaciones', cobros: 'Cobros', reglasVenta: 'Reglas de venta', permisosVenta: 'Permisos de venta',
@@ -36,6 +36,7 @@ function doPost(e) {
     const b = JSON.parse(e.postData.contents);
     revisarClave(b.clave);
     if (b.accion === 'guardar') return guardar(b);
+    if (b.accion === 'whatsapp_enviar' || b.accion === 'whatsapp_estado') return whatsapp(b);
     throw new Error('Acción desconocida: ' + b.accion);
   });
 }
@@ -47,6 +48,225 @@ function responder(fn) {
 function revisarClave(c) {
   const clave = PropertiesService.getScriptProperties().getProperty('CLAVE') || '';
   if (clave && c !== clave) throw new Error('Clave incorrecta');
+}
+
+/* WhatsApp solo desde Apps Script. No devolver respuestas ni excepciones del servicio al demo. */
+function whatsappClaveValida(recibida, esperada) {
+  if (typeof recibida !== 'string') return false;
+  // Comparar toda la clave, sin detenerse en la primera diferencia.
+  let diferencia = recibida.length ^ esperada.length;
+  for (let i = 0; i < esperada.length; i++) {
+    diferencia |= (recibida.charCodeAt(i) || 0) ^ esperada.charCodeAt(i);
+  }
+  return diferencia === 0;
+}
+
+function whatsappCelular(valor) {
+  const n = String(valor || '').replace(/[\s-]/g, '').replace(/^\+?591/, '');
+  return /^[67]\d{7}$/.test(n) ? '591' + n : '';
+}
+function whatsappId(id) {
+  return typeof id === 'string' && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id);
+}
+function whatsappResultado(datos, envio) {
+  const fechas = { QUEUED: 'createdAt', SENDING: 'createdAt', SUBMITTED: 'submittedAt',
+    SERVER_ACK: 'serverAckAt', DELIVERED: 'deliveredAt', READ: 'readAt', FAILED: 'createdAt', UNKNOWN: 'createdAt' };
+  const estado = typeof datos.status === 'string' && Object.prototype.hasOwnProperty.call(fechas, datos.status) ? datos.status :
+    (envio && !datos.status ? 'QUEUED' : 'UNKNOWN');
+  const ms = Date.parse(datos[fechas[estado]] || datos.createdAt);
+  const r = { ok: true, messageId: datos.messageId, estado, cuando: isFinite(ms) ? new Date(ms).toISOString() : '' };
+  if (estado === 'FAILED') {
+    const codigo = String(datos.errorCode || '');
+    r.motivo = /RECIPIENT|NUMBER|NOT_REGISTERED/.test(codigo) ? 'revisa el celular del cliente' :
+      /SESSION|DISCONNECT/.test(codigo) ? 'vuelve a vincular el WhatsApp del negocio' :
+      /PDF|DOCUMENT|FILE/.test(codigo) ? 'no se pudo abrir el PDF' : 'revisa la conexión de WhatsApp';
+  }
+  return r;
+}
+function whatsappEscapar(valor) {
+  const signos = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(valor == null ? '' : valor).replace(/[&<>"']/g, s => signos[s]);
+}
+
+function whatsappNota(v, cliente) {
+  const esc = whatsappEscapar;
+  const bs = n => Number(n || 0).toFixed(2).replace('.', ',');
+  const nit = v.nit || cliente.nit;
+  const metodos = { EFECTIVO: 'Efectivo', QR: 'QR', TARJETA: 'Tarjeta', TRANSFERENCIA: 'Transferencia' };
+  const pagos = Object.keys(metodos).filter(k => (v.pagos || {})[k]).map(k => metodos[k]);
+  const descuento = v.lines.some(l => Number(l.dl) > 0);
+  const filas = v.lines.map(l => `<tr><td>${esc(l.n)} ${esc(l.unidad)}</td>
+    <td>${esc(l.q)}</td><td>${bs(l.pu)}</td>${descuento ? '<td>' + bs(l.dl) + '</td>' : ''}
+    <td>${bs(l.sub)}</td></tr>`).join('');
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><style>
+    @page{size:A4;margin:16mm}body{font:11pt Arial,sans-serif;color:#173844}
+    h1{color:#116358;font-size:18pt}table{border-collapse:collapse;width:100%}
+    th,td{padding:6pt;border:1px solid #bbcbce;text-align:right;overflow-wrap:anywhere}
+    th{background:#e4f2ef}th:first-child,td:first-child{text-align:left}
+    tr,.total{page-break-inside:avoid}.total{text-align:right;line-height:1.6}
+  </style></head><body>
+  <b>RIEGO · GESTIÓN</b> · Sistemas de riego
+  <h1>NOTA DE VENTA ${esc(v.num)}</h1>
+  <p>Fecha: ${esc(v.fecha)}<br>Cliente: ${esc(cliente.n)}${nit ? '<br>NIT/CI: ' + esc(nit) : ''}</p>
+  <table><thead><tr><th>Producto</th><th>Cantidad</th><th>Precio Bs</th>
+  ${descuento ? '<th>Descuento Bs</th>' : ''}<th>Subtotal Bs</th></tr></thead>
+  <tbody>${filas}</tbody></table>
+  <p class="total">${Number(v.dg) > 0 ? 'Descuento general: Bs ' + bs(v.dg) + '<br>' : ''}
+  ${Number(v.recargo) > 0 ? 'Recargo: Bs ' + bs(v.recargo) + '<br>' : ''}
+  <strong>Total: Bs ${bs(v.total)}</strong></p>
+  <p>Forma de pago: ${v.credito ? 'Crédito' : 'Contado'}${pagos.length ? ' · ' + pagos.join(', ') : ''}</p>
+  </body></html>`;
+}
+
+/* Leer solo la fila elegida, incluyendo todas sus columnas de continuación. */
+function whatsappFila(ss, col, id) {
+  const sh = hoja(ss, col), i = leerClaves(sh).idx[id];
+  if (!Number.isInteger(i)) return null;
+  const ancho = Math.max(CAB.length, sh.getLastColumn());
+  const fila = sh.getRange(i, 1, 1, ancho).getValues()[0];
+  if (fila[6] === 'SÍ') return null;
+  const datos = JSON.parse(fila.slice(N_FIJAS).join(''));
+  return String(datos.id) === id ? { sh, i, ancho, datos } : null;
+}
+
+/* El candado protege los cupos aun con varios equipos. Se suelta antes de convertir o enviar. */
+function whatsappPreparar(props, id, b, envio) {
+  const ss = SpreadsheetApp.getActive();
+  const fila = whatsappFila(ss, 'ventas', id);
+  if (!fila) return { error: 'No se encontró la venta' };
+  const v = fila.datos;
+  if (!envio) {
+    if (!whatsappId(b.messageId) || !v.whatsapp || v.whatsapp.messageId !== b.messageId)
+      return { error: 'Envío no encontrado' };
+    return { celular: v.whatsapp.celular };
+  }
+  if (v.estado === 'ANULADA') return { error: 'La venta está anulada' };
+  if (!Array.isArray(v.lines) || !v.lines.length || !v.num) return { error: 'Revisa los datos de la venta' };
+  const ficha = v.cliente && whatsappFila(ss, 'clientes', String(v.cliente));
+  if (!ficha || ficha.datos.activo === false) return { error: 'La venta necesita un cliente registrado' };
+  const cliente = ficha.datos, celular = whatsappCelular(cliente.cel);
+  if (!celular) return { error: 'Corrige el celular del cliente' };
+  const clave = b.idempotencyKey;
+  if (typeof clave !== 'string' || !/^[a-zA-Z0-9._:-]{1,128}$/.test(clave) ||
+      !clave.startsWith('venta-' + id + '-') || clave.length <= id.length + 7)
+    return { error: 'Vuelve a abrir la nota' };
+
+  const ahora = Date.now(), nombre = 'WA_VENTA_' + id;
+  const reserva = JSON.parse(props.getProperty(nombre) || '{"claves":[]}');
+  const hora = JSON.parse(props.getProperty('WA_HORA') || '[]').filter(t => t > ahora - 3600000);
+  if (reserva.pendiente > ahora - 600000) return { error: 'WhatsApp está ocupado' };
+  if (reserva.claves.includes(clave)) {
+    if (reserva.ultima === clave && v.whatsapp && v.whatsapp.messageId === reserva.mensaje)
+      return { anterior: v.whatsapp };
+    return { error: 'Envío sin confirmar' };
+  }
+  if (reserva.claves.length >= 3 || hora.length >= 40)
+    return { error: 'Llegaste al límite de envíos, intenta más tarde' };
+  reserva.claves.push(clave);
+  reserva.pendiente = ahora;
+  hora.push(ahora);
+  props.setProperties({ [nombre]: JSON.stringify(reserva), WA_HORA: JSON.stringify(hora) });
+  return { v, cliente, celular, clave, nombre, ahora };
+}
+
+/* Volver a leer antes de guardar para conservar cambios de otros equipos. Solo el servidor
+   establece el identificador que autoriza las consultas. */
+function whatsappRegistrar(props, id, pedido, resultado) {
+  const ss = SpreadsheetApp.getActive(), envio = !!pedido.clave;
+  if (envio) {
+    const reserva = JSON.parse(props.getProperty(pedido.nombre));
+    if (reserva.pendiente !== pedido.ahora) return;
+    delete reserva.pendiente;
+    if (resultado.ok) {
+      reserva.ultima = pedido.clave;
+      reserva.mensaje = resultado.messageId;
+    }
+    else if (resultado.error !== 'Envío sin confirmar') {
+      // Un rechazo confirmado no consume un envío. Las respuestas perdidas sí cuentan.
+      reserva.claves.pop();
+      const hora = JSON.parse(props.getProperty('WA_HORA')), i = hora.indexOf(pedido.ahora);
+      if (i >= 0) hora.splice(i, 1);
+      props.setProperty('WA_HORA', JSON.stringify(hora));
+    }
+    props.setProperty(pedido.nombre, JSON.stringify(reserva));
+  }
+  if (!resultado.ok && (!envio || resultado.error !== 'Envío sin confirmar')) return;
+  const fila = whatsappFila(ss, 'ventas', id);
+  if (!fila) return { ok: false, error: 'No se encontró la venta' };
+  const v = fila.datos, anterior = v.whatsapp || {};
+  if (!envio && anterior.messageId !== resultado.messageId) return { ok: false, error: 'Envío no encontrado' };
+  const w = { messageId: resultado.messageId, celular: pedido.celular,
+    cuando: resultado.cuando || (envio ? new Date(pedido.ahora).toISOString() : anterior.cuando),
+    estado: resultado.estado || 'UNKNOWN' };
+  if (resultado.motivo) w.motivo = resultado.motivo;
+  if (JSON.stringify(w) === JSON.stringify(anterior)) return;
+  v.whatsapp = w;
+  const ms = Date.now(), partes = trozos(JSON.stringify(v));
+  const ancho = Math.max(fila.ancho, N_FIJAS + partes.length);
+  if (ancho > fila.ancho) asegurarAncho(fila.sh, ancho);
+  const datos = partes.concat(Array(ancho - N_FIJAS - partes.length).fill(''));
+  fila.sh.getRange(fila.i, N_FIJAS + 1, 1, datos.length).setNumberFormat('@').setValues([datos]);
+  fila.sh.getRange(fila.i, 4, 1, 5).setValues([[new Date(ms), 'WhatsApp', '', '', ms]]);
+  const cfg = config(ss), m = mapa(cfg);
+  if (m) { m.ventas = ms; cfg.set('cambios', JSON.stringify(m)); }
+  SpreadsheetApp.flush();
+}
+
+function whatsapp(b) {
+  const envio = b.accion === 'whatsapp_enviar';
+  const sinConfig = { ok: false, error: 'WhatsApp no está configurado' };
+  const incierto = { ok: false, error: envio ? 'Envío sin confirmar' : 'No se pudo consultar WhatsApp' };
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const url = (props.getProperty('GATEWAY_URL') || '').trim().replace(/\/+$/, '');
+    const token = (props.getProperty('GATEWAY_TOKEN') || '').trim();
+    const clave = props.getProperty('WHATSAPP_CLAVE') || '';
+    if (!/^https:\/\/[^\s?#]+$/i.test(url) || !token || Array.from(clave.trim()).length < 16) return sinConfig;
+    if (!whatsappClaveValida(b.whatsappClave, clave)) return { ok: false, error: 'Clave de WhatsApp incorrecta' };
+    const id = String(b.ventaId || '');
+    if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id)) return { ok: false, error: 'No se encontró la venta' };
+    const pedido = conCandado(() => whatsappPreparar(props, id, b, envio));
+    if (pedido.error) return { ok: false, error: pedido.error };
+    if (pedido.anterior) return { ok: true, ...pedido.anterior };
+    let r;
+    try {
+      r = whatsappSolicitar(url, token, id, pedido, b.messageId, sinConfig, incierto);
+    } catch (e) { r = incierto; }
+    if (r.ok) r.celular = pedido.celular;
+    if (envio || r.ok) return conCandado(() => whatsappRegistrar(props, id, pedido, r)) || r;
+    return r;
+  } catch (e) { return incierto; }
+}
+
+function whatsappSolicitar(url, token, id, pedido, messageId, sinConfig, incierto) {
+  const envio = !!pedido.clave, headers = { Authorization: 'Bearer ' + token };
+  const opciones = { method: envio ? 'post' : 'get', headers, muteHttpExceptions: true, followRedirects: false };
+  if (envio) {
+    const { v, cliente } = pedido;
+    let pdf;
+    try {
+      const html = whatsappNota(v, cliente);
+      pdf = Utilities.newBlob(html, 'text/html', 'nota.html').getAs('application/pdf');
+    } catch (e) { return { ok: false, error: 'No se pudo preparar el PDF' }; }
+    headers['Idempotency-Key'] = pedido.clave;
+    const caption = `Hola ${cliente.n}, te enviamos tu nota de venta ${v.num}. Gracias por tu compra.`;
+    opciones.payload = { recipient: '+' + pedido.celular, caption, externalReference: id, file: pdf };
+  }
+  const ruta = url + '/api/v1/messages/' + (envio ? 'document' : messageId);
+  let resp = UrlFetchApp.fetch(ruta, opciones);
+  if (envio && resp.getResponseCode() === 429) {
+    Utilities.sleep(2000);
+    resp = UrlFetchApp.fetch(ruta, opciones); // mismo PDF y misma clave
+  }
+  const codigo = resp.getResponseCode();
+  if (codigo === 401 || codigo === 403) return sinConfig;
+  if (codigo === 429) return { ok: false, error: 'WhatsApp está ocupado' };
+  if (codigo === 413) return { ok: false, error: 'El PDF es muy grande' };
+  if (codigo === 400 || codigo === 422) return { ok: false, error: 'Revisa los datos de la venta' };
+  if (codigo !== (envio ? 202 : 200)) return incierto;
+  const datos = JSON.parse(resp.getContentText());
+  if (!whatsappId(datos.messageId) || (!envio && datos.messageId !== messageId)) return incierto;
+  return whatsappResultado(datos, envio);
 }
 function conCandado(fn) {
   const lock = LockService.getScriptLock();
@@ -99,12 +319,24 @@ function guardar(b) {
       const sh = hoja(ss, col), L = leerClaves(sh), nuevas = [];
       porCol[col].forEach(c => {
         let json = c.datos || '';
+        // Una edición normal no puede asignar, borrar ni cambiar el mensaje de una venta.
+        const i = L.idx[c.clave];
+        if (col === 'ventas' && !c.borrado) {
+          const v = JSON.parse(json);
+          delete v.whatsapp;
+          if (i) {
+            const ancho = Math.max(CAB.length, sh.getLastColumn());
+            const anterior = sh.getRange(i, N_FIJAS + 1, 1, ancho - N_FIJAS).getValues()[0].join('');
+            const w = anterior && JSON.parse(anterior).whatsapp;
+            if (w) v.whatsapp = w;
+          }
+          json = JSON.stringify(v);
+        }
         if (!c.borrado && json.indexOf('data:image/') >= 0) {
           const r = JSON.parse(json); guardarFotos(r, cfg, col + ' ' + c.clave); const j2 = JSON.stringify(r);
           if (j2 !== json) { json = j2; reemplazos.push({ col, clave: c.clave, datos: json }); }
         }
         const fila = [c.clave, c.origen || '', texto(c.resumen || ''), new Date(ahora), b.por || '', b.dispositivo || '', c.borrado ? 'SÍ' : '', ahora].concat(trozos(json));
-        const i = L.idx[c.clave];
         if (i) { escribirFila(sh, i, fila, L); } else nuevas.push(fila);
       });
       if (nuevas.length) {

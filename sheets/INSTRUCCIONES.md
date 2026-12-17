@@ -9,13 +9,13 @@ Cuando la llenas, todo lo que se registre en cualquier equipo se guarda en un Go
 2. **Pega el código.** En esa hoja: menú Extensiones › Apps Script. Borra lo que aparece y pega todo el contenido de `sheets/Codigo.gs`. Guarda (icono del disquete).
    Después (recomendado), **las fotos en Drive**: a la izquierda, Configuración del proyecto (engranaje) › marca «Mostrar el archivo de manifiesto "appsscript.json" en el editor». Vuelve al Editor (`< >`), abre `appsscript.json`, borra lo que tiene, pega el contenido de `sheets/appsscript.json` y guarda.
    Con esto las fotos de los documentos se guardan como archivos en una carpeta de tu Drive, y el código solo puede tocar **los archivos que él mismo crea** (esa carpeta), nada más de tu Drive.
-   Si te saltas este paso igual funciona: las fotos se quedan dentro de la hoja (se pone más pesada) y el único permiso es sobre esta hoja.
+   Si te saltas este paso, las fotos se quedan dentro de la hoja y ocupa más espacio.
 3. **(Opcional) Pon una clave.** En Apps Script: Configuración del proyecto (engranaje) › Propiedades de la secuencia de comandos › Agregar propiedad: nombre `CLAVE`, valor la que quieras. Escribe la misma en `config.js` (`CLAVE:'...'`).
    Ojo: `config.js` está en GitHub, así que la clave solo evita que alguien escriba en la hoja por casualidad; no es una seguridad fuerte.
 4. **Publícalo como aplicación web.** Botón Implementar › Nueva implementación › tipo «Aplicación web».
    - Ejecutar como: **Yo**.
    - Quién tiene acceso: **Cualquier usuario** (si no, los equipos de los trabajadores no pueden guardar).
-   - Implementar › Autorizar acceso › tu cuenta. La lista de permisos debe decir solo: ver y editar **la hoja de cálculo donde está instalada la app** y, si pegaste `appsscript.json`, **solo los archivos de Drive que uses con esta app**. Si dice «todos tus archivos de Google Drive» o «todas tus hojas de cálculo», no aceptes: es una copia vieja de `Codigo.gs`.
+   - Implementar › Autorizar acceso › tu cuenta. Revisa los permisos para **esta hoja**, para **conectarse a un servicio externo** (WhatsApp) y, si pegaste `appsscript.json`, para **los archivos de Drive que uses con esta app**. Si pide acceso a todo tu Drive o a todas tus hojas, revisa el código y el manifiesto antes de aceptar.
    - Si aparece «Google no verificó esta app»: Configuración avanzada › Ir a … (no seguro). Sale porque el código es tuyo y Google no lo revisó; no es un virus.
    - Nadie más recibe tus permisos: el código corre como tú y solo hace lo que está escrito en `Codigo.gs`. Los trabajadores solo pueden mandarle datos del sistema; no ven tu Drive ni tu cuenta. Google Fotos no entra en ningún permiso.
    - Copia la **URL de la aplicación web** (termina en `/exec`).
@@ -25,6 +25,22 @@ Cuando la llenas, todo lo que se registre en cualquier equipo se guarda en un Go
 Si ya habías aceptado el permiso amplio (todo tu Drive) antes de este paso, quítalo en https://myaccount.google.com/permissions (elige el proyecto › Quitar acceso) y vuelve a autorizar con el manifiesto puesto.
 
 Si cambias `Codigo.gs` más adelante: Implementar › Gestionar implementaciones › lápiz › Versión: «Nueva versión» › Implementar. Así la URL no cambia.
+
+## Conectar WhatsApp
+
+Apps Script arma el PDF y el saludo fijo con la venta y el celular de la hoja para impedir que el pedido de envío incluya otro archivo, texto o destinatario.
+
+1. Actualiza `Codigo.gs` y `appsscript.json` en Apps Script. El permiso de conexión externa permite enviar el PDF y consultar si llegó.
+2. En Configuración del proyecto › Propiedades de la secuencia de comandos, guarda `GATEWAY_URL` (dirección HTTPS accesible desde Google, por ejemplo `https://tu-gateway.ejemplo`) y `GATEWAY_TOKEN` (solo el valor secreto). Conserva `CLAVE`. Nunca pongas la dirección ni el token en el demo o en la hoja.
+3. En las mismas propiedades, el dueño debe crear `WHATSAPP_CLAVE` con una contraseña nueva y aleatoria de **al menos 16 caracteres**, distinta de `CLAVE` y de `GATEWAY_TOKEN`. Dásela en privado solo a quienes tengan permiso para enviar notas y consultar su entrega. Nunca la escribas en el código, en la hoja ni en un mensaje al cliente.
+4. Ve a Implementar › Gestionar implementaciones › lápiz › Nueva versión › Implementar. Autoriza la conexión y comprueba que el WhatsApp del negocio esté vinculado.
+5. Prueba con una venta de un cliente de prueba y tu celular en Ventas › Ver › Enviar por WhatsApp. La primera vez, escribe la clave de WhatsApp cuando la pida el demo. **Si corriges el número se guarda en la ficha antes del envío.** Usa **Actualizar** para comprobar la entrega.
+
+El navegador recuerda la clave en ese equipo. Si lo compartes, abre la ventana de envío y pulsa **Olvidar la clave en este equipo** al terminar. Si alguien deja de tener permiso, cambia `WHATSAPP_CLAVE` en las propiedades. Al intentar enviar o consultar, el demo borra la clave rechazada y pide la nueva.
+
+El límite es de 3 envíos por venta, incluidos los reenvíos, y 40 en total en los últimos 60 minutos. Las propiedades `WA_VENTA_…` y `WA_HORA` llevan la cuenta. No las borres.
+
+La `CLAVE` pública del demo por sí sola no permite enviar ni consultar mensajes de WhatsApp. Sigue permitiendo cambios en ventas y clientes, así que revisa el celular antes de enviar. Para las pruebas, permite solo números autorizados.
 
 ## Qué vas a ver en la hoja
 

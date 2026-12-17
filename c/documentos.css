@@ -1,4 +1,12 @@
 /* Barra del visor. El formato se elige una vez para todos los documentos de venta. */
+.pv-envio{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;background:var(--card)}
+.pv-envio [role=status]{flex:1 1 220px;overflow-wrap:anywhere;font-size:14px}
+@media(max-width:600px){
+  .pv-envio [role=status]{flex-basis:100%}
+  .pv-envio .btn{flex:auto;min-height:40px}
+}
+@media print{.pv-envio{display:none!important}}
+
 .pv-bar .pv-formato{display:flex;align-items:center;gap:7px;color:white;font-size:13px;font-weight:600;min-width:0}
 .pv-bar .pv-formato select{font:inherit;color:#192e3b;background:white;min-height:32px;padding:4px 6px;width:auto;max-width:100%;border:0;border-radius:5px;color-scheme:light}
 @media screen and (max-width:600px){

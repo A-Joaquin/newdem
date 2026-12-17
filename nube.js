@@ -73,6 +73,24 @@ async function nbSubir(inicial){
   finally{NUBE.sub=false}
 }
 
+/* No iniciar el envío mientras se esté guardando o leyendo una versión anterior de la ficha. */
+async function nbGuardarParaEnvio(venta,cliente,celular){
+  const anterior=cliente.cel;
+  for(let i=0;i<300&&(NUBE.sub||NUBE.baj);i++)await new Promise(fin=>setTimeout(fin,100));
+  if(!NUBE.listo||NUBE.sub||NUBE.baj||vRegistro(venta.id)!==venta||vCliente(venta.cliente)!==cliente||
+    cliente.cel!==anterior||venta.estado==='ANULADA')return false;
+  if(waCelular(cliente.cel)!==celular)cliente.cel=celular.slice(3);
+  if(!await nbSubir())return false;
+  return NUBE.ult.clientes[cliente.id]===JSON.stringify(cliente)&&
+    NUBE.ult.ventas[venta.id]===JSON.stringify(venta)&&waCelular(cliente.cel)===celular;
+}
+/* Apps Script ya guardó el estado. No volver a subir toda la venta por una consulta. */
+function nbEstadoWhatsapp(venta,estado){
+  venta.whatsapp=estado;
+  const guardada=NUBE.ult.ventas?.[venta.id];
+  if(guardada)NUBE.ult.ventas[venta.id]=JSON.stringify({...JSON.parse(guardada),whatsapp:estado});
+}
+
 /* ---------- traer lo de los otros equipos ---------- */
 function nbAplicar(f,toc){const col=f.col;
   if(col==='pa'){if(f.borrado)delete S.pa[f.clave];else{const v=JSON.parse(f.datos);if(S.pa[f.clave]){for(const k in S.pa[f.clave])if(!(k in v))delete S.pa[f.clave][k];Object.assign(S.pa[f.clave],v)}else S.pa[f.clave]=v}

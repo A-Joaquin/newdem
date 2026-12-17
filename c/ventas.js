@@ -738,6 +738,7 @@ A.vConfirmar=()=>{
   if(o?.entregada&&!f.pendiente)v.entregada=o.entregada;
   if(o?.cotId||f.origen)v.cotId=o?.cotId||f.origen;
   if(o?.demo)v.demo=true;
+  if(o?.whatsapp)v.whatsapp=o.whatsapp;
   if(k.bajo&&!vDueno()){v.permiso=f.permiso;vResolver(vPermiso(f,k),'USADO')}
   if(o)v.hist.push({fecha:HOY,hora:ahora(),por:vNombre(vUsuario()),motivo:f.motivo.trim(),antes:vResumen(o),despues:vResumen(v)});
   vMover(v,plan,o?'EDIT_VENTA':'VENTA');
@@ -785,7 +786,11 @@ const vAbrir=id=>S.modals.push({type:'pdf',k:'venta',id});
 A.vVer=t=>vAbrir(t.dataset.id);
 A.vVerFotoPago=t=>S.modals.push({type:'pdf',k:'venta',preview:t.dataset.p});
 A.vFoto=t=>S.modals.push({type:'pdf',k:'venta',id:t.dataset.id,met:t.dataset.met});
-A.vFormato=()=>{const m=vModal();m.entrega=!m.entrega};
+A.vFormato=()=>{
+  const m=vModal();
+  m.entrega=!m.entrega;
+  if(m.entrega){clearTimeout(m.waReloj);delete m.waVisto}
+};
 const vHistoria=v=>v.hist.map(h=>`<details class="v-hist"><summary>${fd(h.fecha)} ${h.hora} · ${esc(h.por)} · ${esc(h.motivo)}</summary>
   <p><b>Antes</b> ${esc(h.antes)}</p><p><b>Después</b> ${esc(h.despues)}</p></details>`).join('');
 const vListaNueva=(x={})=>({...vlBase(),cliente:'',...x});
@@ -898,15 +903,13 @@ function vInicio(){
     ${E.length?`<details><summary>Ventas editadas (${E.length})</summary>${E.reverse().map(v=>`<div>${vBoton('vVer',v.num,v.id)} ${esc(v.nombre)}${vHistoria(v)}</div>`).join('')}</details>`:''}</section>`;
 }
 
-/* M.pdf aporta zoom, impresión, descarga y el envío manual por WhatsApp. */
+/* El envío en PDF corresponde solo a la nota de venta. */
 function docVenta(m){
   const v=vRegistro(m.id),an=v?.estado==='ANULADA';
   if(m.met||m.preview)return {title:m.preview?'Comprobante':'Comprobante '+vMetodos[m.met]+' · '+v.num,html:`<article class="pdf"><img class="v-foto" src="${esc(m.preview?getp(m.preview):v.pagos[m.met]?.foto)}" alt="Comprobante"></article>`};
   const d=docModelo(m.entrega?'entrega':'venta',{...m,registro:v}),title=d.titulo+' '+d.num;
   const boton=vBoton('vFormato',m.entrega?'Nota de venta':'Nota de entrega');
-  /* la nota de entrega va sin precios, también por WhatsApp */
-  const txt=(m.entrega?[title+' · Mundo Riego',fd(v.fecha),v.nombre,...v.lines.map(l=>`${fq(l.q)} ${l.unidad} · ${l.n}`),v.obs]
-    :[title+' · Mundo Riego',fd(v.fecha),v.nombre,...v.lines.map(l=>`${fq(l.q)} ${l.unidad} · ${l.n} · Bs ${fm(l.sub)}`),
-    'Descuento Bs '+fm(v.dg)+' · Recargo Bs '+fm(v.recargo),'Total Bs '+fm(v.total),v.credito?vPagoTexto(v):'',v.obs]).filter(Boolean).join('\n');
+  if(!m.entrega)return {title,pre:waPanel(m,v),...docPresentar(d,boton)};
+  const txt=[title+' · Mundo Riego',fd(v.fecha),v.nombre,...v.lines.map(l=>`${fq(l.q)} ${l.unidad} · ${l.n}`),v.obs].filter(Boolean).join('\n');
   return {title,txt,cel:v.cel,wa:!an,...docPresentar(d,boton)};
 }
