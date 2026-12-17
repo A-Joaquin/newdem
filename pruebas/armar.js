@@ -8,5 +8,5 @@ h=h.replace(/(href|src)="(b|c)\//g,'$1="../$2/').replace(/(href|src)="(demo\.js|
 h=h.replace('<script src="../config.js"></script>','<script src="../config.js"></script>\n<script>{const u=new URLSearchParams(location.search).get(\'nube\');CONFIG.SHEETS_URL=u||\'\'}</script>');
 h=h.replace('<head>','<head>\n<script src="reloj.js"></script>');
 h=h.replace('<script src="datos-demo.js"></script>','<script src="fase.js"></script>');
-h=h.replace('</body>','<script src="motor.js"></script>\n<script src="casos.js"></script>\n<script src="muestra.js"></script>\n</body>');
+h=h.replace('</body>','<script src="motor.js"></script>\n<script src="casos.js"></script>\n<script src="muestra.js"></script>\n<script src="flujo.js"></script>\n</body>');
 fs.writeFileSync(path.join(__dirname,'app.html'),h);console.log('app.html listo');

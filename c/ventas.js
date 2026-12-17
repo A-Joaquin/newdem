@@ -698,7 +698,10 @@ A.vAnularDo=()=>{
   vMover(v,vStock(v.alm,{},v.salidas),'ANU_VENTA');
   if(v.credito)v.saldo=0;
   Object.assign(v,{estado:'ANULADA',motivo:m.motivo.trim(),anEn:HOY,anHora:ahora(),anPor:ROL[S.rol]});
-  A.close();toast('Venta anulada. Stock actualizado.');
+  /* la cotización de origen vuelve a quedar abierta (vigente, o vencida si ya pasó su fecha) para venderla de nuevo */
+  const c=v.cotId&&cotDe(v.cotId);
+  if(c&&c.venta===v.id)Object.assign(c,{estado:'Vigente',venta:null,motivo:'Su venta '+v.num+' se anuló'});
+  A.close();toast('Venta anulada. Stock actualizado.'+(c&&!c.venta?' La cotización '+c.num+' vuelve a estar abierta.':''));
 };
 
 
