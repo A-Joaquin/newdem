@@ -1,9 +1,9 @@
 /* El visor y los cuatro diseños comparten los mismos datos de la operación.
    Todos los textos llegan sin HTML. Cada diseño escapa al insertar en la hoja. */
 const DOC_FMT={
-  siesam:{n:'Como SIESAM',render:docSiesam},
-  chatgpt:{n:'Propuesta de ChatGPT',render:docChatGPT},
-  factura:{n:'Estilo factura',render:docFactura}
+  siesam:{n:'Opción SIESAM',render:docSiesam},
+  chatgpt:{n:'Opción 1',render:docChatGPT},
+  factura:{n:'Opción 2',render:docFactura}
 };
 function docFormato(){
   let f=S.docFmt;
@@ -15,9 +15,11 @@ ON.docFmt=t=>{
   S.docFmt=t.value;
   try{localStorage.setItem('mr.docFmt',docFormato())}catch{}
 };
-function docPresentar(d,acciones=''){
+// Las hojas validadas de compras e informes conservan su HTML en Opción SIESAM.
+function docPresentar(d,acciones='',original=null){
   const f=docFormato(),lista=Object.entries(DOC_FMT).map(([k,v])=>[k,v.n]);
-  return {html:DOC_FMT[f].render(d),opts:acciones+
+  const html=original&&f==='siesam'?original():DOC_FMT[f].render(typeof d==='function'?d():d);
+  return {html,opts:acciones+
     `<label class="pv-formato">Formato <select aria-label="Formato" data-b="docFmt" data-on="docFmt">${opts(lista,f)}</select></label>`};
 }
 
@@ -144,6 +146,106 @@ function docEstadoCliente(x,m){
   d.notas=['Vencido '+docBs(x.vencido)+' · '+sN(x.dias,'día')+' de mora'];
   return d;
 }
+/* Compras y cuentas. El visor entrega los mismos registros, filtros y totales
+   que usó en la hoja original. Los informes no tienen folio ni un único titular. */
+function docProveedor(tipo,titulo,x,pv){
+  const d=docBase(tipo,x,{},null);
+  d.titulo=titulo;
+  d.hora=x.hora||'';
+  d.rol='Proveedor';
+  d.cliente={codigo:pvCod(pv),n:pv?.n||'—',doc:pv?.nit||''};
+  return d;
+}
+function docAnulacion(d,x,motivo){
+  if(d.sello)d.notas.push(d.sello+(x.anEn?' el '+fd(x.anEn):'')+(x.anPor?' por '+x.anPor:'')+(motivo?'. Motivo: '+motivo:''));
+}
+function docPagoProveedor(p,pv,L,tot,an){
+  const d=docProveedor('rec','RECIBO DE PAGO',p,pv);
+  d.sello=an?'ANULADO':'';
+  d.datos=[['Método de pago',MP[p.met]],['Comprobante',p.ref||'—'],['Usuario/Cajero',p.por||'—'],['Fecha de emisión/pago',fd(p.fecha)]];
+  if(L.length>1)d.datos.push(['Tipo','Pago múltiple']);
+  d.cols=[docCol('num','Compra','l','14%'),docCol('doc','Documento'),docCol('q','Cuota','c','11%'),
+    docCol('ant','Saldo anterior','r','17%'),docCol('pago','A cuenta','r','14%'),docCol('saldo','Saldo actual','r','16%')];
+  d.filas=L.map(x=>({num:x.c.num,doc:docTxt(x.c),q:x.q.join(', ')||'—',ant:fm(x.a),pago:fm(x.v),saldo:fm(x.s)}));
+  d.totales=[docTotal('Total pagado',tot,true)];
+  d.son='Son: '+letrasBs(tot);
+  docAnulacion(d,p,p.anMot);
+  d.firmas=['Entregué conforme','Recibí conforme'];
+  return d;
+}
+function docCompra(c,pv,T,gx){
+  const d=docProveedor('cmp','COMPRA',c,pv);
+  d.fecha=fd(c.reg?.en||c.fecha);
+  d.hora=c.reg?.hora||'';
+  d.datos=[['Documento',TC[c.tc]+' '+(docN(c)||'—')],['Fecha de compra',fd(c.fecha)],
+    ['Método de pago',c.cond==='CREDITO'?'Pago posterior':MP[c.met]],['Usuario/Cajero',c.reg?.por||c.por||'—'],['Almacén',almN(c.alm)]];
+  d.cols=[docCol('q','Cant.','r','8%'),docCol('unidad','Unidad','l','10%'),docCol('factor','Factor','r','8%'),
+    docCol('desc','Producto y marca'),docCol('lote','Lote / venc.','l','13%'),docCol('costo','Costo','r','11%'),
+    docCol('dto','Desc.','r','10%'),docCol('sub','Subtotal','r','12%')];
+  d.filas=c.lines.map(l=>{
+    const p=P(l.pid),pr=uniLine(p,l.pres),mk=S.marcas.find(x=>x.id==p.marca)?.n;
+    return {q:fq(l.q),unidad:pr?pr.n:uab(p.uni),factor:fq(pr?pr.factor:1),desc:[p.cod+' - '+p.n,mk].filter(Boolean).join(' · '),
+      lote:[l.lote,l.venc&&fd(l.venc)].filter(Boolean).join(' · ')||'—',costo:fm(l.costo),
+      dto:l.desc&&l.dm==='PCT'?fq(l.desc)+' %':fm(l.desc||0),sub:fm(l.sub??r2(num(l.q)*num(l.costo)))};
+  });
+  d.totales=T.map(([k,v])=>docTotal(k,v,k==='TOTAL'));
+  if(c.cuotas?.length)d.notas.push('Vencimientos: '+c.cuotas.map(q=>q.n+') '+fd(q.fecha)+' · '+docBs(q.monto)+(q.estado==='PAGADA'?' (pagada)':'')).join('   '));
+  if(gx)d.notas.push('Gastos externos (van al costo de los productos, no al total): '+c.gastos.map(g=>(g.d||TG[g.tipo])+' '+docBs(g.monto)).join(' · '));
+  if(c.obs)d.notas.push(c.obs);
+  docAnulacion(d,c,c.motivo);
+  return d;
+}
+function docInforme(tipo,titulo,area){
+  const d=docBase(tipo,{fecha:HOY},{},null);
+  d.titulo=titulo;
+  d.area=area;
+  d.cliente=null;
+  return d;
+}
+function docListaDeudores(L){
+  const d=docInforme('deudores','INFORME DE DEUDORES','Cuentas por cobrar');
+  d.cols=[docCol('n','Cliente'),docCol('cel','Celular','l','14%'),docCol('lim','Límite','r','13%'),
+    docCol('ultimo','Último cobro','c','15%'),docCol('dias','Días mora','r','9%'),docCol('venc','Vencido','r','13%'),docCol('saldo','Saldo','r','13%')];
+  d.filas=L.map(x=>({n:x.c.n,cel:x.c.cel,lim:fm(vLimite(x.c)),ultimo:fd(x.ultimo),dias:x.dias,venc:fm(x.vencido),saldo:fm(x.saldo)}));
+  d.totales=[docTotal('Vencido',crSuma(L,'vencido')),docTotal('Saldo',crSuma(L),true)];
+  return d;
+}
+// En el histórico, los pagos detallan el haber de cada compra sin volver a sumarlo.
+function docDeudaProveedor(m,G,all,nom){
+  const informe=m.k==='infg',g=G[0],d=informe?docInforme('infg',nom,'Cuentas por pagar'):
+    docProveedor('ecta','ESTADO DE CUENTA',{fecha:HOY,num:pvCod(g.p)},g.p);
+  d.hora=ahora();
+  if(informe){
+    d.datos=[['Proveedores',String(G.length)]];
+    d.vacio='No se debe nada.';
+  }else{
+    d.cliente.doc||='0';
+    d.datos=[['Cuenta','Cuentas por pagar'],['Crédito',pvCredito(g.p)]];
+    d.vacio=m.fil==='TODAS'?'Sin compras a crédito.':'No se le debe nada.';
+    if(g.venc>.001)d.notas.push('Vencido al '+fd(HOY)+': '+docBs(g.venc));
+  }
+  const importes=[['ori','Imp. orig.',c=>c.total],['debe','Deber',c=>c.total],['haber','Haber',c=>c.pagado],['saldo','Saldo',c=>c.saldo]];
+  if(informe)importes.unshift(['total','Total',subDe],['dto','Desc.',c=>c.desc]);
+  const cifras=C=>Object.fromEntries(importes.map(([k,,f])=>[k,sumF(C,f)]));
+  d.cols=[docCol('compra','Compra / fecha','l',informe?'13%':'16%'),docCol('doc','Documento'),docCol('vence','Vence','c','13%')];
+  if(!informe)d.cols.push(docCol('dias','Días créd.','r','8%'));
+  d.cols.push(...importes.map(([k,t])=>docCol(k,t,'r',informe?'10%':'12%')));
+  for(const {p,C} of G){
+    if(informe)d.filas.push({grupo:pvCod(p)+' - '+p.n,...cifras(C)});
+    for(const c of C){
+      const u=ultQ(c),q=proxQ(c);
+      const fila={compra:c.num+'\n'+fd(c.fecha),doc:TC[c.tc]+' '+(docN(c)||'—'),vence:fd(limDe(c)),vencida:q&&q.fecha<HOY,
+        dias:u?diasEntre(c.fecha,u):'',...cifras([c])};
+      if(m.det)fila.abonos=pagosCompra(c).map(p=>[fd(p.fecha),p.hora,p.num,p.por||'—',MP[p.met],p.ref&&'Cbte. '+p.ref,
+        'Saldo ant. '+fm(antDe(p)),'Pagado '+fm(p.monto),'Saldo act. '+fm(r2(antDe(p)-p.monto))].filter(Boolean).join(' · '));
+      d.filas.push(fila);
+    }
+  }
+  const total=cifras(all);
+  d.totales=importes.map(([k,t])=>[t,'Bs '+total[k],k==='saldo']);
+  return d;
+}
+
 // Los adaptadores del visor pueden reutilizar el registro que leyeron para WhatsApp.
 function docModelo(tipo,m){
   const r=m.registro;
@@ -159,6 +261,21 @@ function docModelo(tipo,m){
 }
 
 /* Piezas de presentación. Solo los rótulos y la distribución varían entre formatos. */
+// El comprobante adjunto puede abrirse incluso antes de registrar la operación.
+const docImagen=src=>`<img class="v-foto" src="${esc(src)}" alt="Comprobante">`;
+function docFoto(title,src,x,met){
+  return {title,...docPresentar(()=>{
+    const d=docInforme('foto','COMPROBANTE',x?.num||'Vista previa');
+    d.foto=src;
+    if(met){
+      const p=x.pagos[met];
+      d.fecha=fd(x.fecha);
+      d.datos=[['Método',vMetodos[met]],['Banco',p.banco],['Comprobante',p.ref]].filter(([,v])=>v);
+      d.totales=[docTotal('Pago',p.monto,true)];
+    }
+    return d;
+  },'',()=>`<article class="pdf">${docImagen(src)}</article>`)};
+}
 const docSello=d=>d.sello?`<div class="pd-stamp">${esc(d.sello)}</div>`:'';
 const docFecha=d=>[d.fecha,d.hora].filter(Boolean).join(' · ');
 const docMarca=d=>`<div class="dc-marca">${LOGO}</div>`;
@@ -166,16 +283,23 @@ const docContacto=e=>[e.tel&&'Tel. '+e.tel,e.cel&&'Cel. '+e.cel].filter(Boolean)
 const docSucursal=d=>d.datos.some(([k])=>k==='Almacén')?'':d.emisor.sucursal;
 const docLineas=lista=>lista.filter(Boolean).map(esc).join('<br>');
 const docPares=lista=>lista.filter(([,v])=>v).map(([k,v])=>`<div><b>${esc(k)}</b> <span>${esc(v)}</span></div>`).join('');
-function docClienteInfo(c){
-  return [['Cliente',[c.codigo,c.n].filter(Boolean).join(' · ')],['Razón social',c.razon],['NIT/CI',c.doc],
+function docClienteInfo(c,rol='Cliente'){
+  return [[rol,[c.codigo,c.n].filter(Boolean).join(' · ')],['Razón social',c.razon],['NIT/CI',c.doc],
     ['Dirección',c.dir],['Contacto',[docContacto(c),c.correo].filter(Boolean).join(' · ')]];
 }
-function docTabla(d,cols=d.cols){
-  const celda=(tag,c,t)=>`<${tag} class="dc-${c.al}">${esc(t)}</${tag}>`;
-  const filas=d.filas.map(f=>'<tr>'+cols.map(c=>celda('td',c,f[c.k])).join('')+'</tr>').join('');
-  return `<table class="dc-tabla"><colgroup>${cols.map(c=>c.w?`<col style="width:${esc(c.w)}">`:'<col>').join('')}</colgroup>
+function docTabla(d,cols=d.cols,clase='dc-tabla'){
+  if(d.tipo==='foto')return docImagen(d.foto);
+  const pref=clase==='dc-items'?'':'dc-';
+  const celda=(tag,c,t,vx=false)=>`<${tag} class="${pref+c.al}${vx?' dc-vencida':''}">${esc(t)}</${tag}>`;
+  const filas=d.filas.map(f=>{
+    const ini=f.grupo?`<td colspan="3">${esc(f.grupo)}</td>`:'';
+    const fila=cols.slice(ini?3:0).map(c=>celda('td',c,f[c.k],f.vencida&&c.k==='vence')).join('');
+    const detalle=(f.abonos||[]).map(t=>`<tr class="dc-abono"><td colspan="${cols.length}">${esc(t)}</td></tr>`).join('');
+    return `<tr${ini?' class="dc-grupo"':''}>${ini}${fila}</tr>${detalle}`;
+  }).join('');
+  return `<table class="${clase}${['cmp','ecta','infg'].includes(d.tipo)?' dc-compacta':''}"><colgroup>${cols.map(c=>c.w?`<col style="width:${esc(c.w)}">`:'<col>').join('')}</colgroup>
     <thead><tr>${cols.map(c=>celda('th',c,c.t)).join('')}</tr></thead>
-    <tbody>${filas||`<tr><td colspan="${cols.length}">Sin movimientos.</td></tr>`}</tbody></table>`;
+    <tbody>${filas||`<tr><td colspan="${cols.length}">${esc(d.vacio||'Sin movimientos.')}</td></tr>`}</tbody></table>`;
 }
 function docTotales(d){
   return `<div class="dc-totales">${d.totales.map(([k,v,f])=>
@@ -211,37 +335,39 @@ function docSiesam(d){
 
 function docChatGPT(d){
   const e=d.emisor,c=d.cliente;
-  const [rotulo,importe]=d.tipo==='venta'&&d.totales.find(a=>a[0]==='Saldo')||d.totales.find(a=>a[2])||d.totales[0];
+  const [rotulo,importe]=d.tipo==='venta'&&d.totales.find(a=>a[0]==='Saldo')||d.totales.find(a=>a[2])||d.totales[0]||[];
   return `<article class="pdf fmt-chatgpt">${docSello(d)}
     <header class="dc-head">${docMarca(d)}<div>${docLineas(['NIT '+e.nit+' · '+docContacto(e),[e.dir,e.ciudad].filter(Boolean).join(' · '),docSucursal(d)])}</div></header>
     <div class="dc-portada"><div><strong>${esc(d.titulo)}</strong>
-      <div>${d.tipo==='cuenta'?'Cliente ':''}<b>${esc(d.num)}</b> <span>${esc(docFecha(d))}</span></div></div>
-      <div class="dc-cifra">${esc(rotulo)}<strong>${esc(importe)}</strong></div></div>
-    <div class="dc-cliente"><div><b>Cliente${c.codigo?' · '+esc(c.codigo):''}</b><strong>${esc(c.n)}</strong></div>
-      <div>${docLineas([[c.razon!==c.n&&c.razon,c.doc&&'NIT/CI '+c.doc].filter(Boolean).join(' · '),c.dir,[docContacto(c),c.correo].filter(Boolean).join(' · ')])}</div></div>
-    <div class="dc-datos">${docPares(d.datos)}</div>
+      <div>${d.tipo==='cuenta'?'Cliente ':d.tipo==='ecta'?'Proveedor ':''}<b>${esc(d.area||d.num)}</b> <span>${esc(docFecha(d))}</span></div></div>
+      ${importe?`<div class="dc-cifra">${esc(rotulo)}<strong>${esc(importe)}</strong></div>`:''}</div>
+    ${c?`<div class="dc-cliente"><div><b>${d.rol||'Cliente'}${c.codigo?' · '+esc(c.codigo):''}</b><strong>${esc(c.n)}</strong></div>
+      <div>${docLineas([[c.razon!==c.n&&c.razon,c.doc&&'NIT/CI '+c.doc].filter(Boolean).join(' · '),c.dir,[docContacto(c),c.correo].filter(Boolean).join(' · ')])}</div></div>`:''}
+    ${d.datos.length?`<div class="dc-datos">${docPares(d.datos)}</div>`:''}
     ${docTabla(d)}
     <div class="dc-resumen"><div>${docPagosHtml(d)}${docSon(d)}</div>${docTotales(d)}</div>
     ${docNotas(d)}${docFirmas(d)}
-    <footer>${docPie(d)}<span>${esc(d.titulo)} · ${esc(d.num)}</span></footer></article>`;
+    <footer>${docPie(d)}<span>${esc(d.titulo)} · ${esc(d.area||d.num)}</span></footer></article>`;
 }
 
 function docFactura(d){
   const e=d.emisor,entrega=d.tipo==='entrega';
   const claves={venta:['Forma de pago','Vence','Almacén'],entrega:['Nota de venta N.º','Fecha de entrega','Almacén'],
-    cot:['Forma de pago','Vence'],dev:['Tipo de venta','Venta N.º'],cobro:['Método(s)','Cobró'],cuenta:['Días de crédito','Vencido']}[d.tipo];
+    cot:['Forma de pago','Vence'],dev:['Tipo de venta','Venta N.º'],cobro:['Método(s)','Cobró'],cuenta:['Días de crédito','Vencido'],
+    cmp:['Documento','Método de pago'],rec:['Método de pago','Comprobante'],ecta:['Crédito'],infg:['Proveedores']}[d.tipo]||[];
   const destacados=claves.map(k=>d.datos.find(a=>a[0]===k)).filter(Boolean).slice(0,entrega?3:2);
-  const fila=[[d.tipo==='cuenta'?'Fecha de corte':'Fecha de emisión',docFecha(d)],destacados[0],
+  const corte=['cuenta','ecta','infg','deudores'].includes(d.tipo);
+  const fila=[[corte?'Fecha de corte':'Fecha de emisión',docFecha(d)],destacados[0],
     !entrega&&['Moneda','Bolivianos (Bs)'],...destacados.slice(1)].filter(Boolean);
   const otros=d.datos.filter(a=>!destacados.includes(a));
   const etiquetas={item:'Item',pu:'P. unitario',q:'Cantidad',importe:'Total'};
-  const cols=d.cols.map(c=>({...c,t:d.tipo==='dev'&&c.k==='q'?c.t:etiquetas[c.k]||c.t}));
+  const cols=d.cols.map(c=>({...c,t:['dev','rec','cmp'].includes(d.tipo)&&c.k==='q'?c.t:etiquetas[c.k]||c.t}));
   return `<article class="pdf fmt-factura">${docSello(d)}
     <header class="dc-head"><div>${docMarca(d)}${docLineas([e.dir,e.ciudad,docContacto(e),docSucursal(d)])}</div>
       <div class="dc-folio"><b>NIT ${esc(e.nit)}</b><strong>${esc(d.titulo)}</strong>
-        <span>${d.tipo==='cuenta'?'Código de cliente':'N.º'} ${esc(d.num)}</span></div></header>
+        <span>${d.area?esc(d.area):(d.tipo==='cuenta'?'Código de cliente':d.tipo==='ecta'?'Código de proveedor':'N.º')+' '+esc(d.num)}</span></div></header>
     <div class="dc-fila">${docPares(fila)}</div>
-    <div class="dc-cliente">${docPares(docClienteInfo(d.cliente))}</div>
+    ${d.cliente?`<div class="dc-cliente">${docPares(docClienteInfo(d.cliente,d.rol))}</div>`:''}
     ${otros.length?`<div class="dc-datos">${docPares(otros)}</div>`:''}
     ${docTabla(d,cols)}
     <div class="dc-cierre">${docSon(d)}${docTotales(d)}</div>

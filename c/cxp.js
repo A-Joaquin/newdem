@@ -170,7 +170,17 @@ M.pdf=m=>{const i=S.modals.indexOf(m),D=docDe(m),cel=m.cel!=null?m.cel:(D.cel||'
   return{title:D.title,cls:'lg cq-pvdlg',body:`${bar}${D.pre||''}<div class="pv-area"><div class="pv-page" style="zoom:${z}">${D.html}</div></div>`,foot:'<button class="btn" data-a="docPdf">Descargar PDF</button><button class="btn" data-a="close">Cerrar</button>'}};
 A.docZoom=t=>{const m=S.modals[S.modals.length-1],z=zDe(m);m.z=+t.dataset.v>0?ZS.find(x=>x>z+.001)||ZS[ZS.length-1]:[...ZS].reverse().find(x=>x<z-.001)||ZS[0]};
 A.docWa=()=>{const m=S.modals[S.modals.length-1],D=docDe(m),cel=celD(m.cel!=null?m.cel:D.cel);if(cel.length<7)return;
-  window.open('https://wa.me/591'+cel+'?text='+encodeURIComponent(D.txt),'_blank','noopener');toast('Se abrió WhatsApp con el mensaje: revísalo y envíalo.')};
+  window.open('https://wa.me/591'+cel+'?text='+encodeURIComponent(docTexto(D.txt)),'_blank','noopener');toast('Se abrió WhatsApp con el mensaje: revísalo y envíalo.')};
+// WhatsApp manual conserva los datos destinados al cliente o proveedor, sin copiar campos internos de la hoja.
+function docTexto(txt){
+  const f=docFormato();
+  if(f==='siesam')return txt;
+  const [titulo,...lineas]=txt.split('\n'),nombre=titulo.replace(/ · Mundo Riego$/i,'').replaceAll('*','');
+  if(f==='factura')return ['*MUNDO RIEGO*',nombre.toUpperCase(),'',...lineas].join('\n');
+  if(f==='claude')return ['*'+nombre+'*',...lineas,'','_Mundo Riego_'].join('\n');
+  return ['*'+nombre+'* · Mundo Riego','',...lineas].join('\n');
+}
+// Imprimir y Guardar como PDF usan la misma hoja visible, con el formato y los filtros elegidos.
 const imprimir=nom=>{const t0=document.title;if(nom)document.title=nom;document.body.classList.add('cq-pr');window.print();document.body.classList.remove('cq-pr');document.title=t0};
 A.docPrint=()=>imprimir();
 A.docPdf=()=>{const D=docDe(S.modals[S.modals.length-1]);toast('En la ventana que se abre, en «Destino» elige «Guardar como PDF».');setTimeout(()=>imprimir(D.title),120)};
@@ -195,7 +205,8 @@ const ultQ=c=>(c.cuotas||[]).map(x=>x.fecha).sort().pop();
 const sumF=(C,f)=>fm(C.reduce((a,c)=>a+(+f(c)||0),0));
 const subDe=c=>c.sub!=null?c.sub:r2(c.total+(+c.desc||0));
 /* «histórico»: debajo de cada compra, sus pagos con fecha, recibo, usuario, método, comprobante y saldos (como el Inf. histórico de SIESAM) */
-const pgBloque=(c,ncol)=>{const P_=S.pagos.filter(p=>p.compra===c.id&&p.estado==='VIGENTE').sort(ordRec);if(!P_.length)return '';
+const pagosCompra=c=>S.pagos.filter(p=>p.compra===c.id&&p.estado==='VIGENTE').sort(ordRec);
+const pgBloque=(c,ncol)=>{const P_=pagosCompra(c);if(!P_.length)return '';
   return `<tr class="pd-sh"><td class="pd-lb" rowspan="${P_.length+1}" colspan="${ncol-8}">${esc(TC[c.tc].toUpperCase())} - ${esc(docN(c)||c.num)}</td><th>FECHA</th><th>RECIBO</th><th>USUARIO/CAJERO</th><th>M. PAGO</th><th>CBTE.</th><th>SALDO ANT.</th><th>PAGADO</th><th>SALDO ACT.</th></tr>${P_.map(p=>`<tr class="pd-pg"><td>${fd(p.fecha)}${p.hora?' '+p.hora:''}</td><td>${p.num}</td><td>${esc(p.por||'—')}</td><td>${MP[p.met].toUpperCase()}</td><td>${esc(p.ref||'')}</td><td class="n">${fm(antDe(p))}</td><td class="n">${fm(p.monto)}</td><td class="n">${fm(r2(antDe(p)-p.monto))}</td></tr>`).join('')}`};
 const conPagos=(i,m,l)=>`<label class="chk pv-chk"><input type="checkbox" data-b="modals.${i}.det" ${m.det?'checked':''}> ${l}</label>`;
 
@@ -203,7 +214,7 @@ const conPagos=(i,m,l)=>`<label class="chk pv-chk"><input type="checkbox" data-b
 function docRec(m){const P_=S.pagos.filter(p=>p.num===m.n);if(!P_.length)return{title:'Recibo',html:'<p class="empty">No se encontró el recibo.</p>'};
   const p0=P_[0],pv=PV(S.compras.find(c=>c.id===p0.compra)?.prov),an=P_.every(p=>p.estado==='ANULADO'),tot=r2(P_.reduce((a,p)=>a+p.monto,0)),met=MP[p0.met].toUpperCase();
   const L=[];P_.forEach(p=>{let x=L.find(y=>y.c.id===p.compra);if(!x)L.push(x={c:S.compras.find(c=>c.id===p.compra),a:antDe(p),v:0,q:[]});x.v=r2(x.v+p.monto);if(p.cuota)x.q.push(p.cuota)});L.forEach(x=>x.s=r2(x.a-x.v));
-  const html=`<article class="pdf" aria-label="Recibo de pago ${m.n}">${an?'<div class="pd-stamp" aria-hidden="true">ANULADO</div>':''}
+  const html=()=>`<article class="pdf" aria-label="Recibo de pago ${m.n}">${an?'<div class="pd-stamp" aria-hidden="true">ANULADO</div>':''}
   ${pdfHd('',`<b class="pd-t">RECIBO DE PAGO</b><span><b>N°:</b> ${m.n}</span><span><b>Método de pago:</b> ${met}</span><span><b>Fecha:</b> ${fd(p0.fecha)}${p0.hora?' '+p0.hora:''}</span><span><b>Fecha de emisión/pago:</b> ${fd(p0.fecha)}</span><span><b>Usuario/Cajero:</b> ${esc(p0.por||'—')}</span>`)}
   <p class="pd-pv"><b>Proveedor:</b> ${pvCod(pv)} - ${esc(pv?.n||'—')}${pv?.nit?` &nbsp; <b>NIT/CI:</b> ${esc(pv.nit)}`:''}</p>
   <table class="pd-tb pd-c"><thead><tr><th>Nº COMPRA</th><th>DOCUMENTO</th><th>CUOTA</th><th>SALDO ANTERIOR</th><th>A CUENTA</th><th>SALDO ACTUAL</th></tr></thead>
@@ -214,13 +225,13 @@ function docRec(m){const P_=S.pagos.filter(p=>p.num===m.n);if(!P_.length)return{
   ${an?`<p class="pd-an"><b>ANULADO</b>${p0.anEn?' el '+fd(p0.anEn):''}${p0.anPor?' por '+esc(p0.anPor):''}${p0.anMot?'. Motivo: '+esc(p0.anMot):''}</p>`:''}
   <div class="pd-firmas"><span>Entregué conforme</span><span>Recibí conforme</span></div></article>`;
   const txt=[`*Recibo de pago ${m.n}* · Mundo Riego`,`Proveedor: ${pv?.n||''}`,`Fecha: ${fd(p0.fecha)} · ${MP[p0.met]}${p0.ref?' · comprobante '+p0.ref:''}`,'',...L.map(x=>`• ${x.c.num} (${docTxt(x.c)}): saldo anterior Bs ${fm(x.a)} · a cuenta Bs ${fm(x.v)} · saldo actual Bs ${fm(x.s)}`),'',`*Total pagado: Bs ${fm(tot)}*`,`Son: ${letrasBs(tot)}`].join('\n');
-  return{title:'Recibo de pago '+m.n,html,txt,wa:!an,cel:pv?.cel||''}}
+  return{title:'Recibo de pago '+m.n,...docPresentar(()=>docPagoProveedor(p0,pv,L,tot,an),'',html),txt,wa:!an,cel:pv?.cel||''}}
 
 /* estado de cuenta (KX. PROVE. de SIESAM): fecha · N° compra · N. venta · factura · vencim. · días cred. · imp. ori. · deber · haber · saldo; con pagos = histórico */
 function docEcta(m){const i=S.modals.indexOf(m),pv=PV(m.pid);if(!pv)return{title:'Estado de cuenta',html:'<p class="empty">No se encontró el proveedor.</p>'};
   const cu=cuentaDe(pv.id),C=cu.C.filter(c=>m.fil==='TODAS'||c.saldo>.001).sort((a,b)=>a.fecha<b.fecha?-1:a.fecha>b.fecha?1:a.id-b.id);
   const fila=c=>{const lim=limDe(c),u=ultQ(c),q=proxQ(c),vx=!!q&&q.fecha<HOY;return `<tr><td>${fd(c.fecha)}</td><td>${c.num}</td><td>${esc(nVenta(c))}</td><td>${esc(nFact(c))}</td><td${vx?' class="pd-vx"':''}>${lim?fd(lim):''}</td><td>${u?diasEntre(c.fecha,u):''}</td><td class="n">${fm(c.total)}</td><td class="n">${fm(c.total)}</td><td class="n">${fm(c.pagado)}</td><td class="n">${fm(c.saldo)}</td></tr>${m.det?pgBloque(c,10):''}`};
-  const html=`<article class="pdf" aria-label="Estado de cuenta de ${esc(pv.n)}">
+  const html=()=>`<article class="pdf" aria-label="Estado de cuenta de ${esc(pv.n)}">
   ${pdfHd('CUENTAS POR PAGAR',`<b class="pd-t">ESTADO DE CUENTA</b><span><b>AL:</b> ${fd(HOY)} ${ahora()}</span><span><b>Razón social:</b> ${esc(pv.n)}</span><span><b>Código:</b> ${pvCod(pv)} &nbsp; <b>NIT/CI:</b> ${esc(pv.nit)||'0'}</span><span><b>Crédito:</b> ${pvCredito(pv)}</span>`)}
   <table class="pd-tb"><thead><tr><th>FECHA</th><th>Nº COMPRA</th><th>N. VENTA</th><th>FACTURA</th><th>VENCIM.</th><th>DÍAS CRED.</th><th>IMP. ORI.</th><th>DEBER</th><th>HABER</th><th>SALDO</th></tr></thead>
   <tbody>${C.map(fila).join('')||`<tr><td colspan="10">${m.fil==='TODAS'?'Sin compras a crédito.':'No se le debe nada.'}</td></tr>`}</tbody>
@@ -229,39 +240,42 @@ function docEcta(m){const i=S.modals.indexOf(m),pv=PV(m.pid);if(!pv)return{title
   const Q=C.filter(c=>c.saldo>.001);
   const txt=[`*Estado de cuenta* · Mundo Riego`,`Proveedor: ${pv.n}${pv.nit?' (NIT/CI '+pv.nit+')':''}`,`Al ${fd(HOY)}`,'',...(Q.length?Q.map(c=>`• ${c.num} · ${docTxt(c)} · del ${fd(c.fecha)} · vence ${fd(limDe(c))} · importe Bs ${fm(c.total)} · pagado Bs ${fm(c.pagado)} · saldo Bs ${fm(c.saldo)}`):['No tenemos saldo pendiente.']),'',`*Saldo: Bs ${fm(cu.deuda)}*${cu.venc>.001?` (vencido Bs ${fm(cu.venc)})`:''}`,'¿Nos confirman si coincide con sus registros? Gracias.'].join('\n');
   const opts_=`<span class="cqseg">${seg('cqSet',`modals.${i}.fil`,[['CON','Con saldo'],['TODAS','Todas']],m.fil)}</span>${conPagos(i,m,'Con pagos')}`;
-  return{title:'Estado de cuenta · '+pv.n,html,txt,wa:1,cel:pv.cel||'',opts:opts_}}
+  return{title:'Estado de cuenta · '+pv.n,txt,wa:1,cel:pv.cel||'',...docPresentar(()=>docDeudaProveedor(m,[{p:pv,C,venc:cu.venc}],C),opts_,html)}}
 
 /* informe general (y, con pagos, el histórico) de SIESAM: compras con saldo agrupadas por proveedor, con su total en la fila del proveedor */
 function docInfg(m){const i=S.modals.indexOf(m),G=S.provs.filter(p=>!p.anon).map(p=>({p,...cuentaDe(p.id)})).filter(g=>g.deuda>.001).sort((a,b)=>a.p.n.localeCompare(b.p.n));
-  const all=[],nums=C=>[sumF(C,subDe),sumF(C,c=>c.desc),sumF(C,c=>c.total),sumF(C,c=>c.total),sumF(C,c=>c.pagado),sumF(C,c=>c.saldo)].map(v=>`<td class="n">${v}</td>`).join('');
-  const body=G.map(g=>{const C=g.C.filter(c=>c.saldo>.001).sort((a,b)=>a.fecha<b.fecha?-1:1);all.push(...C);
+  const grupos=G.map(g=>({p:g.p,C:g.C.filter(c=>c.saldo>.001).sort((a,b)=>a.fecha<b.fecha?-1:1)}));
+  const all=grupos.flatMap(g=>g.C),nums=C=>[sumF(C,subDe),sumF(C,c=>c.desc),sumF(C,c=>c.total),sumF(C,c=>c.total),sumF(C,c=>c.pagado),sumF(C,c=>c.saldo)].map(v=>`<td class="n">${v}</td>`).join('');
+  const body=()=>grupos.map(g=>{const C=g.C;
     return `<tr class="pd-gp"><td colspan="5" class="l">${pvCod(g.p)} - ${esc(g.p.n)}</td>${nums(C)}</tr>${C.map(c=>{const lim=limDe(c),q=proxQ(c),vx=!!q&&q.fecha<HOY;return `<tr><td class="pd-in">${fd(c.fecha)}</td><td>${c.num}</td><td${vx?' class="pd-vx"':''}>${lim?fd(lim):''}</td><td>${esc(nVenta(c))}</td><td>${esc(nFact(c))}</td><td class="n">${fm(subDe(c))}</td><td class="n">${fm(c.desc||0)}</td><td class="n">${fm(c.total)}</td><td class="n">${fm(c.total)}</td><td class="n">${fm(c.pagado)}</td><td class="n">${fm(c.saldo)}</td></tr>${m.det?pgBloque(c,11):''}`}).join('')}`}).join('');
   const nom=m.det?'INFORME HISTÓRICO':'INFORME GENERAL';
-  const html=`<article class="pdf" aria-label="${nom} de cuentas por pagar">
+  const html=()=>`<article class="pdf" aria-label="${nom} de cuentas por pagar">
   ${pdfHd('CUENTAS POR PAGAR',`<b class="pd-t">CUENTAS POR PAGAR</b><span>${nom}</span><span><b>AL:</b> ${fd(HOY)} ${ahora()}</span><span><b>Proveedores:</b> ${G.length}</span>`)}
   <table class="pd-tb pd-sm"><thead><tr><th>FECHA</th><th>Nº COMPRA</th><th>VENC.</th><th>N. VENTA</th><th>FACTURA</th><th>TOTAL</th><th>DESC.</th><th>IMP. ORI.</th><th>DEBER</th><th>HABER</th><th>SALDO</th></tr></thead>
-  <tbody>${body||'<tr><td colspan="11">No se debe nada.</td></tr>'}</tbody><tfoot><tr><td colspan="5" class="l">TOTALES</td>${nums(all)}</tr></tfoot></table></article>`;
-  return{title:(m.det?'Informe histórico':'Informe general')+' · cuentas por pagar',html,opts:conPagos(i,m,'Con pagos (histórico)')}}
+  <tbody>${body()||'<tr><td colspan="11">No se debe nada.</td></tr>'}</tbody><tfoot><tr><td colspan="5" class="l">TOTALES</td>${nums(all)}</tr></tfoot></table></article>`;
+  return{title:(m.det?'Informe histórico':'Informe general')+' · cuentas por pagar',
+    ...docPresentar(()=>docDeudaProveedor(m,grupos,all,nom),conPagos(i,m,'Con pagos (histórico)'),html)}}
 
 /* compra (el «Ver» de SIESAM): cabecera con documento, método, fechas y usuario; productos con cantidad, unidad, factor, marca, lote y costo; totales a la derecha */
 function docCmp(m){const c=S.compras.find(x=>x.id===m.cid);if(!c)return{title:'Compra',html:'<p class="empty">No se encontró la compra.</p>'};
   const pv=PV(c.prov),an=c.estado==='ANULADA',doc=TC[c.tc].toUpperCase(),gx=r2(c.gastos.reduce((a,g)=>a+num(g.monto),0));
-  const fil=c.lines.map(l=>{const p=P(l.pid),pr=uniLine(p,l.pres),mk=S.marcas.find(x=>x.id==p.marca)?.n||'';
+  const fil=()=>c.lines.map(l=>{const p=P(l.pid),pr=uniLine(p,l.pres),mk=S.marcas.find(x=>x.id==p.marca)?.n||'';
     return `<tr><td class="n">${fq(l.q)}</td><td>${esc(pr?pr.n:uab(p.uni))}</td><td class="n">${fq(pr?pr.factor:1)}</td><td>${esc(mk)}</td><td class="l">${esc(p.cod)} - ${esc(p.n)}</td><td>${esc(l.lote||'')}</td><td>${l.venc?fd(l.venc):'-'}</td><td class="n">${fm(l.costo)}</td><td class="n">${l.desc?(l.dm==='PCT'?fq(l.desc)+' %':fm(l.desc)):fm(0)}</td><td class="n">${fm(l.sub!=null?l.sub:r2(num(l.q)*num(l.costo)))}</td></tr>`}).join('');
   const T=[['SUBTOTAL',subDe(c)],['DESCUENTO',c.desc||0],['TOTAL',c.total],...(c.tc==='FACTURA'?[['CRÉDITO FISCAL IVA 13 %',ivaDe(c.total).cf],['COSTO SIN IVA',ivaDe(c.total).neto]]:[]),['TOTAL PAGADO',c.pagado],[c.cond==='CREDITO'?'CRÉDITO (SALDO)':'SALDO',c.saldo]];
-  const html=`<article class="pdf" aria-label="Compra ${c.num}">${an?'<div class="pd-stamp" aria-hidden="true">ANULADA</div>':''}
+  const html=()=>`<article class="pdf" aria-label="Compra ${c.num}">${an?'<div class="pd-stamp" aria-hidden="true">ANULADA</div>':''}
   ${pdfHd('COMPRA - '+doc,`<b class="pd-t">${doc}: ${esc(docN(c)||'—')}</b><span><b>Compra:</b> ${c.num}</span><span><b>Método pago:</b> ${c.cond==='CREDITO'?'PAGO POSTERIOR':MP[c.met].toUpperCase()}</span><span><b>Fecha:</b> ${fd(c.reg?.en||c.fecha)}${c.reg?.hora?' '+c.reg.hora:''}</span><span><b>Fecha compra:</b> ${fd(c.fecha)}</span><span><b>Usuario/Cajero:</b> ${esc(c.reg?.por||c.por||'—')}</span><span><b>Almacén:</b> ${esc(almN(c.alm))}</span>`)}
   <p class="pd-pv pd-ln"><b>Proveedor:</b> ${pvCod(pv)} - ${esc(pv?.n||'—')}${pv?.nit?` &nbsp; <b>NIT/CI:</b> ${esc(pv.nit)}`:''}</p>
-  <table class="pd-tb pd-sm"><thead><tr><th>CANT.</th><th>UNIDAD</th><th>FACTOR</th><th>MARCA</th><th class="l">PRODUCTO</th><th>LOTE</th><th>VENC.</th><th>COSTO</th><th>DESC.</th><th>SUBTOTAL</th></tr></thead><tbody>${fil}</tbody></table>
+  <table class="pd-tb pd-sm"><thead><tr><th>CANT.</th><th>UNIDAD</th><th>FACTOR</th><th>MARCA</th><th class="l">PRODUCTO</th><th>LOTE</th><th>VENC.</th><th>COSTO</th><th>DESC.</th><th>SUBTOTAL</th></tr></thead><tbody>${fil()}</tbody></table>
   <table class="pd-tot">${T.map(([k,v])=>`<tr><th>${k}:</th><td>${fm(v)}</td></tr>`).join('')}</table>
   ${c.cuotas?.length?`<p class="pd-nota"><b>Vencimientos:</b> ${c.cuotas.map(q=>`${q.n}) ${fd(q.fecha)} · ${fm(q.monto)}${q.estado==='PAGADA'?' (pagada)':''}`).join(' &nbsp; ')}</p>`:''}
   ${gx?`<p class="pd-nota"><b>Gastos externos</b> (van al costo de los productos, no al total): ${c.gastos.map(g=>esc(g.d||TG[g.tipo])+' '+fm(g.monto)).join(' · ')}</p>`:''}
   ${an?`<p class="pd-an"><b>ANULADA</b>${c.anEn?' el '+fd(c.anEn):''}${c.anPor?' por '+esc(c.anPor):''}${c.motivo?'. Motivo: '+esc(c.motivo):''}</p>`:''}</article>`;
-  return{title:`Compra ${c.num} · ${pv?.n||''}`,html}}
+  return{title:`Compra ${c.num} · ${pv?.n||''}`,...docPresentar(()=>docCompra(c,pv,T,gx),'',html)}}
 /* la compra registrada se ve en el visor (go() la abre así): «Comprobante» = la hoja de siempre, con cuotas, pagos e historial;
-   «Formato SIESAM» = docCmp. Arriba de la hoja quedan las acciones (pagar, corregir, anular, foto…), que no se imprimen. */
+   «Documento» = docCmp con el formato del visor. Arriba de la hoja quedan las acciones (pagar, corregir, anular, foto…), que no se imprimen. */
 function docCv(m){const c=S.compras.find(x=>x.id===m.cid);if(!c)return{title:'Compra',html:'<p class="empty">No se encontró la compra.</p>'};
-  S.cid=c.id;const h=V.compraVer(),k=h.indexOf('<article class="paper"'),sie=m.fmt==='SIESAM';
-  return{title:`Compra ${c.num} · ${PV(c.prov)?.n||''}`,pre:`<div class="cv-pre no-print">${h.slice(0,k)}</div>`,html:sie?docCmp(m).html:h.slice(k),
-    opts:seg('cvFmt','',[['INT','Comprobante'],['SIESAM','Formato SIESAM']],sie?'SIESAM':'INT')}}
+  S.cid=c.id;const h=V.compraVer(),k=h.indexOf('<article class="paper"');
+  const doc=m.fmt==='DOC'?docCmp(m):{title:`Compra ${c.num} · ${PV(c.prov)?.n||''}`,html:h.slice(k)};
+  return{...doc,pre:`<div class="cv-pre no-print">${h.slice(0,k)}</div>`,
+    opts:seg('cvFmt','',[['INT','Comprobante'],['DOC','Documento']],m.fmt||'INT')+(doc.opts||'')}}
 A.cvFmt=t=>{const m=S.modals.findLast(x=>x.type==='pdf'&&x.k==='cv');if(m)m.fmt=t.dataset.v};

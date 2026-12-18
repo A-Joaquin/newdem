@@ -398,7 +398,7 @@ A.crInforme=()=>S.modals.push({type:'pdf',k:'deudores'});
 const crCeldas=l=>`<td>${l.num}</td><td>${fm(l.ant)}</td><td>${fm(l.monto)}</td><td>${fm(l.saldo)}</td>`;
 function docCobro(m){
   const p=crRecibo(m.id),an=p.estado==='ANULADO',title='Recibo de cobro '+p.num;
-  if(m.met)return {title:'Comprobante · '+p.num,html:`<article class="pdf"><img class="v-foto" src="${esc(p.pagos[m.met].foto)}" alt="Comprobante"></article>`};
+  if(m.met)return docFoto('Comprobante · '+p.num,p.pagos[m.met].foto,p,m.met);
   const txt=[title+' · Mundo Riego',p.nombre,fd(p.fecha),vPagoTexto(p),
     ...p.reparto.map(l=>l.num+' · A cuenta Bs '+fm(l.monto)+' · Saldo Bs '+fm(l.saldo)),'Total Bs '+fm(p.monto),enLetras(p.monto)].join('\n');
   return {title,...docPresentar(docModelo('cobro',{...m,registro:p})),wa:!an,cel:p.cel,txt};
@@ -413,11 +413,12 @@ function docCliente(m){
 }
 function docDeudores(){
   const L=crCuentas().filter(x=>x.saldo);
-  return {title:'Informe de deudores',html:`<article class="pdf">
+  const html=()=>`<article class="pdf">
     ${pdfHd('CUENTAS POR COBRAR',`<b class="pd-t">INFORME DE DEUDORES</b><span>Al ${fd(HOY)}</span>`)}
     <table class="pd-tb"><thead><tr><th>CLIENTE</th><th>CELULAR</th><th>LÍMITE</th><th>ÚLTIMO COBRO</th><th>DÍAS MORA</th><th>VENCIDO</th><th>SALDO</th></tr></thead>
     <tbody>${L.map(x=>`<tr><td>${esc(x.c.n)}</td><td>${esc(x.c.cel)}</td><td>${fm(vLimite(x.c))}</td><td>${fd(x.ultimo)}</td><td>${x.dias}</td><td>${fm(x.vencido)}</td><td>${fm(x.saldo)}</td></tr>`).join('')}</tbody>
-    <tfoot><tr><td colspan="5">TOTALES Bs</td><td>${fm(crSuma(L,'vencido'))}</td><td>${fm(crSuma(L))}</td></tr></tfoot></table></article>`};
+    <tfoot><tr><td colspan="5">TOTALES Bs</td><td>${fm(crSuma(L,'vencido'))}</td><td>${fm(crSuma(L))}</td></tr></tfoot></table></article>`;
+  return {title:'Informe de deudores',...docPresentar(()=>docListaDeudores(L),'',html)};
 }
 
 /* Inicio del dueño. Permiso a pedido y un aviso por día y navegador. */

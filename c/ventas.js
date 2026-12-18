@@ -906,7 +906,8 @@ function vInicio(){
 /* El envío en PDF corresponde solo a la nota de venta. */
 function docVenta(m){
   const v=vRegistro(m.id),an=v?.estado==='ANULADA';
-  if(m.met||m.preview)return {title:m.preview?'Comprobante':'Comprobante '+vMetodos[m.met]+' · '+v.num,html:`<article class="pdf"><img class="v-foto" src="${esc(m.preview?getp(m.preview):v.pagos[m.met]?.foto)}" alt="Comprobante"></article>`};
+  if(m.met||m.preview)return docFoto(m.preview?'Comprobante':'Comprobante '+vMetodos[m.met]+' · '+v.num,
+    m.preview?getp(m.preview):v.pagos[m.met]?.foto,v,m.met);
   const d=docModelo(m.entrega?'entrega':'venta',{...m,registro:v}),title=d.titulo+' '+d.num;
   const boton=vBoton('vFormato',m.entrega?'Nota de venta':'Nota de entrega');
   if(!m.entrega)return {title,pre:waPanel(m,v),...docPresentar(d,boton)};

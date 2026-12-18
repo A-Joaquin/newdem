@@ -1,5 +1,4 @@
-/* Demo · c/doc-claude.js — formato «Propuesta de Claude» para los documentos de venta (nota de venta, nota de entrega,
-   cotización, devolución, recibo y estado de cuenta). Usa el modelo común docModelo() de c/documentos.js y solo dibuja.
+/* Demo · c/doc-claude.js — Opción 3 del visor. Usa el modelo común de c/documentos.js.
    Idea: lo primero que se lee es QUÉ documento es, A QUIÉN y CUÁNTO; un dato clave por tipo va destacado arriba a la
    derecha (total, saldo y vencimiento, validez, lo cobrado…). Se imprime bien en blanco y negro y se lee en el celular. */
 {
@@ -18,16 +17,9 @@ function dcDestacado(m){
   if(m.tipo==='entrega')return linea(fuerte[0],v,'');
   return linea(fuerte[0],bs+v,'');
 }
-function dcTabla(m){
-  const C=m.cols||[];if(!C.length)return '';
-  const al=c=>c.al==='r'?' class="r"':c.al==='c'?' class="c"':'';
-  return `<table class="dc-items"><colgroup>${C.map(c=>`<col${c.w?` style="width:${dcE(c.w)}"`:''}>`).join('')}</colgroup>
-    <thead><tr>${C.map(c=>`<th${al(c)}>${dcE(c.t)}</th>`).join('')}</tr></thead>
-    <tbody>${(m.filas||[]).map(f=>`<tr>${C.map(c=>`<td${al(c)}>${dcE(f[c.k])}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${C.length}" class="c">Sin movimientos.</td></tr>`}</tbody></table>`;
-}
 function dcRender(m){
   const e=m.emisor||{},c=m.cliente||{},D=(m.datos||[]).filter(([,v])=>v!==''&&v!=null);
-  const quien={cobro:'Recibimos de',entrega:'Entregar a',dev:'Devuelve',cuenta:'Cliente'}[m.tipo]||'Cliente';
+  const quien=m.rol||{cobro:'Recibimos de',entrega:'Entregar a',dev:'Devuelve',cuenta:'Cliente'}[m.tipo]||'Cliente';
   const cli=[c.razon&&c.razon!==c.n?c.razon:'',c.doc&&'NIT/CI '+c.doc,c.codigo&&'Código '+c.codigo].filter(Boolean),
     con=[c.cel&&'Cel. '+c.cel,c.tel&&'Tel. '+c.tel,c.correo].filter(Boolean);
   const emp=[e.nit&&'NIT '+e.nit,e.dir,[e.cel&&'Cel. '+e.cel,e.tel&&'Tel. '+e.tel].filter(Boolean).join(' · '),e.ciudad].filter(Boolean);
@@ -37,16 +29,16 @@ function dcRender(m){
   <header class="dc-hd">
     <div class="dc-emp">${typeof LOGO!=='undefined'?`<div class="dc-logo">${LOGO}</div>`:''}<div><b class="dc-en">${dcE(e.n)}</b>
       ${emp.map(x=>`<span>${dcE(x)}</span>`).join('')}${e.sucursal?`<span class="dc-suc">${dcE(e.sucursal)}</span>`:''}</div></div>
-    <div class="dc-doc"><span class="dc-t">${dcE(m.titulo)}</span><b class="dc-n">${dcE(m.num)}</b>
+    <div class="dc-doc"><span class="dc-t">${dcE(m.area||m.titulo)}</span><b class="dc-n">${dcE(m.num)}</b>
       <span>${dcE(m.fecha)}${m.hora?' · '+dcE(m.hora):''}</span></div>
   </header>
   <section class="dc-top">
-    <div class="dc-cli"><span class="dc-l">${quien}</span><b>${dcE(c.n)||'Sin nombre'}</b>
-      ${cli.length?`<span>${cli.map(dcE).join(' · ')}</span>`:''}${c.dir?`<span>${dcE(c.dir)}</span>`:''}${con.length?`<span>${con.map(dcE).join(' · ')}</span>`:''}</div>
+    ${m.area?`<div class="dc-cli"><b>${dcE(m.titulo)}</b></div>`:`<div class="dc-cli"><span class="dc-l">${quien}</span><b>${dcE(c.n)||'Sin nombre'}</b>
+      ${cli.length?`<span>${cli.map(dcE).join(' · ')}</span>`:''}${c.dir?`<span>${dcE(c.dir)}</span>`:''}${con.length?`<span>${con.map(dcE).join(' · ')}</span>`:''}</div>`}
     ${dcDestacado(m)}
   </section>
   ${D.length?`<dl class="dc-datos">${D.map(([l,v])=>`<div><dt>${dcE(l)}</dt><dd>${dcE(v)}</dd></div>`).join('')}</dl>`:''}
-  ${dcTabla(m)}
+  ${docTabla(m,m.cols,'dc-items')}
   <section class="dc-pie">
     <div class="dc-izq">${m.son?`<p class="dc-son">${dcE(m.son)}</p>`:''}
       ${pagos.length?`<div class="dc-pagos"><span class="dc-l">${m.tipo==='dev'?'Reembolso':'Pago'}</span>${pagos.map(([t,v,d])=>`<div><span>${dcE(t)}</span><b>${v===''||v==null?'':'Bs '+dcMonto(v).replace(/^Bs\s*/,'')}</b>${d?`<i>${dcE(d)}</i>`:''}</div>`).join('')}</div>`:''}
@@ -57,5 +49,5 @@ function dcRender(m){
   <footer class="dc-ft">${m.pie?`<span>${dcE(m.pie)}</span>`:''}<span>Gracias por su preferencia</span></footer>
 </article>`;
 }
-if(typeof DOC_FMT!=='undefined')DOC_FMT.claude={n:'Propuesta de Claude',render:dcRender};
+if(typeof DOC_FMT!=='undefined')DOC_FMT.claude={n:'Opción 3',render:dcRender};
 }

@@ -1,4 +1,4 @@
-/* Barra del visor. El formato se elige una vez para todos los documentos de venta. */
+/* Barra del visor. El formato se elige una vez para todos los documentos. */
 .pv-envio{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;background:var(--card)}
 .pv-envio [role=status]{flex:1 1 220px;overflow-wrap:anywhere;font-size:14px}
 @media(max-width:600px){
@@ -39,7 +39,7 @@
 .pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .dc-firmas span{border-top:1px solid;flex:1;max-width:44%;padding-top:6px}
 .pdf:is(.fmt-siesam,.fmt-chatgpt,.fmt-factura) .pd-stamp{z-index:1;white-space:nowrap}
 
-/* Como SIESAM. Cabecera compacta y tabla sin líneas verticales. */
+/* Opción SIESAM. Cabecera compacta y tabla sin líneas verticales. */
 .pdf.fmt-siesam{line-height:1.16}
 .pdf.fmt-siesam .dc-head{gap:12px;margin-bottom:6px}
 .pdf.fmt-siesam .dc-marca{flex:0 0 33%;font:800 19px/1.1 Manrope,Arial,sans-serif;color:#1f3b63;letter-spacing:-.03em}
@@ -78,7 +78,7 @@
 .pdf.fmt-siesam .dc-personal b{display:block}
 .pdf.fmt-siesam .dc-pie{margin-top:14px;font-size:12px}
 
-/* ChatGPT. La cifra principal se reconoce sin depender del color.
+/* Opción 1. La cifra principal se reconoce sin depender del color.
    El importe de la línea queda a la derecha del producto en todos los casos. */
 .pdf.fmt-chatgpt{--tinta:#142d39;--agua:#00685e;--linea:#b8c8ca;color:var(--tinta);font:14px/1.38 Arial,sans-serif;font-variant-numeric:tabular-nums}
 .pdf.fmt-chatgpt .dc-head{padding-bottom:16px;border-bottom:3px solid var(--agua)}
@@ -111,7 +111,7 @@
 .pdf.fmt-chatgpt footer{margin-top:28px;border-top:1px solid var(--linea);padding-top:9px;font-size:12px}
 .pdf.fmt-chatgpt footer span{margin-left:auto;font-weight:700}
 
-/* Estilo factura. Folio, datos de emisión, cliente y totales en recuadros. */
+/* Opción 2. Folio, datos de emisión, cliente y totales en recuadros. */
 .pdf.fmt-factura{--azul:#006ba6;color:#111;font:13px/1.32 Arial,sans-serif;font-variant-numeric:tabular-nums}
 .pdf.fmt-factura .dc-head{align-items:start;text-align:center;margin-bottom:30px}
 .pdf.fmt-factura .dc-head>div:first-child{flex:1}
@@ -145,10 +145,19 @@
 .pdf.fmt-factura footer>*{border:1px solid;padding:8px;margin-top:10px}
 .pdf.fmt-factura .dc-pagos p+p{border-top:1px solid #777;margin-top:5px;padding-top:5px}
 
+/* Compras e históricos. Mantener juntos la referencia y el detalle de cada abono. */
+.pdf table.dc-compacta{table-layout:fixed;overflow-wrap:anywhere;font-size:12px}
+.pdf .dc-compacta:is(.dc-tabla,.dc-items) th{font-size:10px;letter-spacing:0;padding-inline:3px}
+.pdf .dc-compacta:is(.dc-tabla,.dc-items) td{padding:6px 3px;white-space:pre-line}
+.pdf table.dc-compacta .dc-grupo td{font-weight:bold;border-block:1px solid currentColor;background:#edf3f5}
+.pdf table.dc-compacta .dc-vencida{color:#a51b1b;font-weight:bold}
+.pdf .dc-compacta tr.dc-abono td{padding:4px 8px 4px 18px;font-size:11px;font-weight:400;border-left:2px solid currentColor}
+.pdf[class*="fmt-"] .v-foto{display:block;margin:auto;max-height:155mm}
 @media print{
-  @page ventas-carta{size:letter portrait;margin:12mm}
+  .pdf .dc-grupo,.pdf tr:has(+.dc-abono){break-after:avoid}
+  @page documento{size:A4 portrait;margin:12mm}
   body.cq-pr:has(#mods>.ov:last-child .pv-formato){overflow:visible!important}
-  body.cq-pr #mods:has(>.ov:last-child .pv-formato){page:ventas-carta}
+  body.cq-pr #mods:has(>.ov:last-child .pv-formato){page:documento}
   body.cq-pr .cq-pvdlg:has(.pv-formato),
   body.cq-pr .cq-pvdlg:has(.pv-formato) .dbd{display:block!important;overflow:visible!important}
   body.cq-pr .cq-pvdlg:has(.pv-formato) .pv-page{background:white!important}
